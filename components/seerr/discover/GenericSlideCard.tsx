@@ -31,7 +31,7 @@ const GenericSlideCard: React.FC<
   id,
   url,
   title,
-  colors = ["#9333ea", "transparent"],
+  colors = ["#A3243F", "transparent"],
   contentFit = "contain",
   ...props
 }) => (

@@ -60,6 +60,7 @@ const JellyfinCastStopReporter = Platform.isTV
 import { getSessionApi } from "@jellyfin/sdk/lib/utils/api/session-api";
 import { getLocales } from "expo-localization";
 import { DarkTheme, Stack, ThemeProvider, useSegments } from "expo-router";
+import { Colors } from "@/constants/Colors";
 import * as SplashScreen from "expo-splash-screen";
 import * as TaskManager from "expo-task-manager";
 import { Provider as JotaiProvider, useAtomValue } from "jotai";
@@ -98,6 +99,17 @@ import { Toaster } from "sonner-native";
 // Back from a deep link lands on the tabs. Expo Router 58 dropped the
 // navigator's initialRouteName prop in favour of the layout's anchor.
 export const unstable_settings = { anchor: "(auth)/(tabs)" };
+
+// CinéMaison : fond et accent Velours pour la navigation (en-têtes, fonds d'écran).
+const VELOURS_THEME = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: Colors.primary,
+    background: Colors.background,
+    card: Colors.background,
+  },
+};
 
 // Disable strict mode warnings for reading shared values during render
 configureReanimatedLogger({
@@ -341,7 +353,7 @@ function Layout() {
                               <GlobalModalProvider>
                                 <BottomSheetModalProvider>
                                   <IntroSheetProvider>
-                                    <ThemeProvider value={DarkTheme}>
+                                    <ThemeProvider value={VELOURS_THEME}>
                                       <SystemBars
                                         style='light'
                                         hidden={false}

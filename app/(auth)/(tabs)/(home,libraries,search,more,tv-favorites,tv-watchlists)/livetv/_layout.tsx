@@ -33,7 +33,7 @@ const Layout = () => {
           animationEnabled: true,
           lazy: true,
           swipeEnabled: true,
-          tabBarIndicatorStyle: { backgroundColor: "#9334E9" },
+          tabBarIndicatorStyle: { backgroundColor: "#A3243F" },
           tabBarScrollEnabled: true,
         }}
       >

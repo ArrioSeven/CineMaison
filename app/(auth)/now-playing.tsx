@@ -558,7 +558,7 @@ const PlayerView: React.FC<PlayerViewProps> = ({
           <Ionicons
             name='shuffle'
             size={24}
-            color={shuffleEnabled ? "#9334E9" : "#666"}
+            color={shuffleEnabled ? "#A3243F" : "#666"}
           />
         </TouchableOpacity>
 
@@ -601,7 +601,7 @@ const PlayerView: React.FC<PlayerViewProps> = ({
           <Ionicons
             name={getRepeatIcon() as any}
             size={24}
-            color={repeatMode !== "off" ? "#9334E9" : "#666"}
+            color={repeatMode !== "off" ? "#A3243F" : "#666"}
           />
           {repeatMode === "one" && (
             <View className='absolute right-0 top-1 bg-purple-600 rounded-full w-4 h-4 items-center justify-center'>
@@ -652,13 +652,13 @@ const PlayerView: React.FC<PlayerViewProps> = ({
               <ExpoAvRoutePickerView
                 style={{ width: 24, height: 24 }}
                 tintColor='#666666'
-                activeTintColor='#9334E9'
+                activeTintColor='#A3243F'
               />
             </View>
           )}
           {/* Chromecast */}
           <CastButton
-            tintColor={isCastConnected ? "#9334E9" : "#666"}
+            tintColor={isCastConnected ? "#A3243F" : "#666"}
             style={{
               width: 24,
               height: 24,

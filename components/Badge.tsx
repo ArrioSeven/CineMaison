@@ -93,7 +93,7 @@ export const Badge: React.FC<Props> = ({
           alignSelf: "flex-start",
           flexDirection: "row",
           alignItems: "center",
-          backgroundColor: variant === "purple" ? "#9333ea" : "#262626",
+          backgroundColor: variant === "purple" ? "#A3243F" : "#262626",
         },
         props.style,
       ]}

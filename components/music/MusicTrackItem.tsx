@@ -198,7 +198,7 @@ export const MusicTrackItem: React.FC<Props> = ({
       {downloadStatus === "downloading" && (
         <ActivityIndicator
           size={14}
-          color='#9334E9'
+          color='#A3243F'
           style={{ marginRight: 8 }}
         />
       )}

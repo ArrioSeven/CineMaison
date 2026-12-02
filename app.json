@@ -153,7 +153,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#010101",
+          "backgroundColor": "#160B10",
           "image": "./assets/images/icon-ios-plain.png",
           "imageWidth": 100
         }
