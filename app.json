@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Streamyfin",
+    "name": "CinéMaison",
     "slug": "streamyfin",
     "version": "0.56.0",
     "orientation": "default",
@@ -42,9 +42,9 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon-android-plain.png",
         "monochromeImage": "./assets/images/icon-android-themed.png",
-        "backgroundColor": "#2E2E2E"
+        "backgroundColor": "#160B10"
       },
-      "package": "com.fredrikburmester.streamyfin",
+      "package": "com.arrio.cinemaison",
       "permissions": [
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",

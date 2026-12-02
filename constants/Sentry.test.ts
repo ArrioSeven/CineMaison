@@ -18,13 +18,13 @@ describe("OFFICIAL_APPLICATION_IDS", () => {
     expect(OFFICIAL_APPLICATION_IDS).toContain(expo.ios.bundleIdentifier);
   });
 
-  test("holds the Android application id of app.json", () => {
-    expect(OFFICIAL_APPLICATION_IDS).toContain(expo.android.package);
+  // CinéMaison renomme l'appli Android : elle ne doit jamais compter comme
+  // officielle, sinon ses plantages partiraient dans le Sentry de Streamyfin.
+  test("does not hold the CinéMaison Android application id", () => {
+    expect(OFFICIAL_APPLICATION_IDS).not.toContain(expo.android.package);
   });
 
   test("holds nothing else", () => {
-    expect([...OFFICIAL_APPLICATION_IDS].sort()).toEqual(
-      [...new Set([expo.ios.bundleIdentifier, expo.android.package])].sort(),
-    );
+    expect([...OFFICIAL_APPLICATION_IDS]).toEqual([expo.ios.bundleIdentifier]);
   });
 });
