@@ -6,12 +6,11 @@ import type { ViewProps } from "react-native";
 import SeerrPoster from "@/components/posters/SeerrPoster";
 import Slide, { type SlideProps } from "@/components/seerr/discover/Slide";
 import { type DiscoverEndpoint, Endpoints, useSeerr } from "@/hooks/useSeerr";
-import { DiscoverSliderType } from "@/utils/seerr/types";
+import { DiscoverSliderType, MediaStatus } from "@/utils/seerr/types";
 
-const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
-  slide,
-  ...props
-}) => {
+const MovieTvSlide: React.FC<
+  SlideProps & ViewProps & { availableOnly?: boolean }
+> = ({ slide, availableOnly, ...props }) => {
   const { seerrApi, isSeerrMovieOrTvResult } = useSeerr();
 
   const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
@@ -44,6 +43,20 @@ const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
               firstAirDateGte: new Date().toISOString().split("T")[0],
             };
           break;
+        case DiscoverSliderType.TMDB_MOVIE_GENRE:
+        case DiscoverSliderType.TMDB_MOVIE_KEYWORD:
+        case DiscoverSliderType.TMDB_TV_GENRE:
+        case DiscoverSliderType.TMDB_TV_KEYWORD: {
+          const movie =
+            slide.type === DiscoverSliderType.TMDB_MOVIE_GENRE ||
+            slide.type === DiscoverSliderType.TMDB_MOVIE_KEYWORD;
+          const genre =
+            slide.type === DiscoverSliderType.TMDB_MOVIE_GENRE ||
+            slide.type === DiscoverSliderType.TMDB_TV_GENRE;
+          endpoint = movie ? Endpoints.DISCOVER_MOVIES : Endpoints.DISCOVER_TV;
+          params = { ...params, [genre ? "genre" : "keywords"]: slide.data };
+          break;
+        }
       }
 
       return endpoint ? seerrApi?.discover(endpoint, params) : null;
@@ -61,10 +74,18 @@ const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
       uniqBy(
         data?.pages
           ?.filter((p) => p?.results.length)
-          .flatMap((p) => p?.results.filter((r) => isSeerrMovieOrTvResult(r))),
+          .flatMap((p) =>
+            p?.results.filter(
+              (r) =>
+                isSeerrMovieOrTvResult(r) &&
+                // Section Enfant : seulement ce qui est déjà sur le NAS
+                (!availableOnly ||
+                  r.mediaInfo?.status === MediaStatus.AVAILABLE),
+            ),
+          ),
         "id",
       ),
-    [data],
+    [data, availableOnly],
   );
 
   return (

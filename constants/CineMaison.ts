@@ -4,3 +4,73 @@
  * donc à la maison comme dehors tant que Tailscale est actif sur le téléphone.
  */
 export const DEFAULT_SERVER_URL = "http://nas-clem-et-lau:8096";
+
+/** Seerr de la maison, prérempli pour que les demandes marchent sans réglage. */
+export const DEFAULT_SEERR_URL = "http://nas-clem-et-lau:5055";
+
+/** Ids TMDB des genres et du mot-clé utilisés par les sections. */
+const TMDB = {
+  animation: "16",
+  comedy: "35",
+  action: "28",
+  drama: "18",
+  family: "10751",
+  kids: "10762",
+  animeKeyword: "210024",
+} as const;
+
+export type CineMaisonSectionId = "accueil" | "films" | "series" | "animes" | "enfant";
+
+export interface CineMaisonRow {
+  title: string;
+  /** DiscoverSliderType : 5 films populaires, 9 séries populaires, 13/15 mot-clé TMDB, 14/16 genre TMDB */
+  type: number;
+  data?: string;
+}
+
+/**
+ * Les rangées de chaque section. Libellés en français en dur : appli familiale
+ * à une seule langue, sans passer par les catalogues Crowdin de Streamyfin.
+ */
+export const CINEMAISON_SECTIONS: {
+  id: CineMaisonSectionId;
+  label: string;
+  rows: CineMaisonRow[];
+}[] = [
+  { id: "accueil", label: "Accueil", rows: [] },
+  {
+    id: "films",
+    label: "Films",
+    rows: [
+      { title: "Films populaires", type: 5 },
+      { title: "Comédies", type: 14, data: TMDB.comedy },
+      { title: "Action", type: 14, data: TMDB.action },
+    ],
+  },
+  {
+    id: "series",
+    label: "Séries",
+    rows: [
+      { title: "Séries populaires", type: 9 },
+      { title: "Comédies", type: 16, data: TMDB.comedy },
+      { title: "Drames", type: 16, data: TMDB.drama },
+    ],
+  },
+  {
+    id: "animes",
+    label: "Animés",
+    rows: [
+      { title: "Séries animés", type: 15, data: TMDB.animeKeyword },
+      { title: "Films animés", type: 13, data: TMDB.animeKeyword },
+    ],
+  },
+  {
+    id: "enfant",
+    label: "Enfant",
+    rows: [
+      { title: "Dessins animés", type: 14, data: TMDB.animation },
+      { title: "Films en famille", type: 14, data: TMDB.family },
+      { title: "Séries pour enfants", type: 16, data: TMDB.kids },
+    ],
+  },
+];

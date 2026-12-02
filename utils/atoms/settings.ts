@@ -1,6 +1,7 @@
 // pluginSettingsAtom reads the stored plugin settings with storage.get while
 // this module loads, and nothing else this file imports adds that method.
 import "@/augmentations/mmkv";
+import { DEFAULT_SEERR_URL } from "@/constants/CineMaison";
 import {
   type BaseItemKind,
   type CultureDto,
@@ -684,7 +685,7 @@ export const defaultValues: Settings = {
   subtitleAlignX: "center",
   subtitleAlignY: "bottom",
   safeAreaInControlsEnabled: true,
-  seerrServerUrl: undefined,
+  seerrServerUrl: DEFAULT_SEERR_URL,
   seerrApiKey: undefined,
   autoLoginSeerr: true,
   useKefinTweaks: false,

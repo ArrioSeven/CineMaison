@@ -24,7 +24,13 @@ import { Button } from "@/components/Button";
 import { HeaderButton } from "@/components/common/HeaderButton";
 import { HeaderIcon } from "@/components/common/HeaderIcon";
 import { Text } from "@/components/common/Text";
+import {
+  CineMaisonSection,
+  CineMaisonSectionPicker,
+  useIsKidAccount,
+} from "@/components/home/CineMaisonSections";
 import { HomeHeroCarousel } from "@/components/home/HomeHeroCarousel";
+import type { CineMaisonSectionId } from "@/constants/CineMaison";
 import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList";
 import { StreamystatsPromotedWatchlists } from "@/components/home/StreamystatsPromotedWatchlists";
 import { StreamystatsRecommendations } from "@/components/home/StreamystatsRecommendations";
@@ -89,6 +95,8 @@ const HomeMobile = () => {
   const { settings, refreshStreamyfinPluginSettings } = useSettings();
   const navigation = useNavigation();
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const [cmSection, setCmSection] = useState<CineMaisonSectionId>("accueil");
+  const isKid = useIsKidAccount();
   const { downloadedItems, cleanCacheDirectory } = useDownload();
   const prevIsConnected = useRef<boolean | null>(false);
   const {
@@ -584,6 +592,16 @@ const HomeMobile = () => {
         className='flex flex-col space-y-4'
         style={{ paddingTop: Platform.OS === "android" ? 10 : 0 }}
       >
+        {!isKid && (
+          <CineMaisonSectionPicker
+            value={cmSection}
+            onChange={setCmSection}
+          />
+        )}
+        {cmSection !== "accueil" || isKid ? (
+          <CineMaisonSection id={isKid ? "enfant" : cmSection} />
+        ) : (
+          <>
         <HomeHeroCarousel />
         {sections.map((section, index) => {
           // Render Streamystats sections after Recently Added sections
@@ -683,6 +701,8 @@ const HomeMobile = () => {
           }
           return null;
         })}
+          </>
+        )}
       </View>
     </ScrollView>
   );
