@@ -61,3 +61,9 @@ export const topGenres = (
     .slice(0, max)
     .map(([g]) => g);
 };
+
+/** Paramètres Seerr d'une rangée mot-clé : « mot-clé|genre » la restreint à un genre. */
+export const keywordParams = (data: string | null | undefined) => {
+  const [keywords, genre] = (data ?? "").split("|");
+  return genre ? { keywords, genre } : { keywords };
+};

@@ -8,16 +8,42 @@ export const DEFAULT_SERVER_URL = "http://nas-clem-et-lau:8096";
 /** Seerr de la maison, prérempli pour que les demandes marchent sans réglage. */
 export const DEFAULT_SEERR_URL = "http://nas-clem-et-lau:5055";
 
-/** Ids TMDB des genres et du mot-clé utilisés par les sections. */
-const TMDB = {
+/** Ids TMDB des genres (films et séries n'ont pas la même liste) et du mot-clé « anime ». */
+const MOVIE = {
+  action: "28",
+  adventure: "12",
   animation: "16",
   comedy: "35",
-  action: "28",
+  crime: "80",
+  documentary: "99",
   drama: "18",
   family: "10751",
-  kids: "10762",
-  animeKeyword: "210024",
+  fantasy: "14",
+  history: "36",
+  horror: "27",
+  mystery: "9648",
+  romance: "10749",
+  scifi: "878",
+  thriller: "53",
+  war: "10752",
+  western: "37",
 } as const;
+const TV = {
+  actionAdventure: "10759",
+  comedy: "35",
+  crime: "80",
+  documentary: "99",
+  drama: "18",
+  kids: "10762",
+  mystery: "9648",
+  reality: "10764",
+  scifiFantasy: "10765",
+  warPolitics: "10768",
+  western: "37",
+} as const;
+const ANIME = "210024";
+/** Mot-clé « anime » restreint à un genre : lu « mot-clé|genre » par MovieTvSlide. */
+const anime = (genre: string) => `${ANIME}|${genre}`;
 
 export type CineMaisonSectionId =
   | "accueil"
@@ -61,8 +87,21 @@ export const CINEMAISON_SECTIONS: {
     available: { includeItemTypes: ["Movie"] },
     rows: [
       { title: "Films populaires", type: 5 },
-      { title: "Comédies", type: 14, data: TMDB.comedy },
-      { title: "Action", type: 14, data: TMDB.action },
+      { title: "Action", type: 14, data: MOVIE.action },
+      { title: "Aventure", type: 14, data: MOVIE.adventure },
+      { title: "Comédie", type: 14, data: MOVIE.comedy },
+      { title: "Drame", type: 14, data: MOVIE.drama },
+      { title: "Science-fiction", type: 14, data: MOVIE.scifi },
+      { title: "Fantastique", type: 14, data: MOVIE.fantasy },
+      { title: "Horreur", type: 14, data: MOVIE.horror },
+      { title: "Thriller", type: 14, data: MOVIE.thriller },
+      { title: "Policier", type: 14, data: MOVIE.crime },
+      { title: "Mystère", type: 14, data: MOVIE.mystery },
+      { title: "Romance", type: 14, data: MOVIE.romance },
+      { title: "Guerre", type: 14, data: MOVIE.war },
+      { title: "Histoire", type: 14, data: MOVIE.history },
+      { title: "Western", type: 14, data: MOVIE.western },
+      { title: "Documentaire", type: 14, data: MOVIE.documentary },
     ],
   },
   {
@@ -71,8 +110,20 @@ export const CINEMAISON_SECTIONS: {
     available: { includeItemTypes: ["Series"] },
     rows: [
       { title: "Séries populaires", type: 9 },
-      { title: "Comédies", type: 16, data: TMDB.comedy },
-      { title: "Drames", type: 16, data: TMDB.drama },
+      { title: "Action et aventure", type: 16, data: TV.actionAdventure },
+      { title: "Comédie", type: 16, data: TV.comedy },
+      { title: "Drame", type: 16, data: TV.drama },
+      { title: "Policier", type: 16, data: TV.crime },
+      {
+        title: "Science-fiction et fantastique",
+        type: 16,
+        data: TV.scifiFantasy,
+      },
+      { title: "Mystère", type: 16, data: TV.mystery },
+      { title: "Guerre et politique", type: 16, data: TV.warPolitics },
+      { title: "Western", type: 16, data: TV.western },
+      { title: "Documentaire", type: 16, data: TV.documentary },
+      { title: "Téléréalité", type: 16, data: TV.reality },
     ],
   },
   {
@@ -80,8 +131,31 @@ export const CINEMAISON_SECTIONS: {
     label: "Animés",
     available: { includeItemTypes: ["Series", "Movie"], libraryName: "Animés" },
     rows: [
-      { title: "Séries animés", type: 15, data: TMDB.animeKeyword },
-      { title: "Films animés", type: 13, data: TMDB.animeKeyword },
+      { title: "Séries animés", type: 15, data: ANIME },
+      { title: "Films animés", type: 13, data: ANIME },
+      {
+        title: "Action et aventure",
+        type: 15,
+        data: anime(TV.actionAdventure),
+      },
+      { title: "Comédie", type: 15, data: anime(TV.comedy) },
+      { title: "Drame", type: 15, data: anime(TV.drama) },
+      {
+        title: "Science-fiction et fantastique",
+        type: 15,
+        data: anime(TV.scifiFantasy),
+      },
+      { title: "Mystère", type: 15, data: anime(TV.mystery) },
+      {
+        title: "Films animés : aventure",
+        type: 13,
+        data: anime(MOVIE.adventure),
+      },
+      {
+        title: "Films animés : fantastique",
+        type: 13,
+        data: anime(MOVIE.fantasy),
+      },
     ],
   },
   {
@@ -92,9 +166,9 @@ export const CINEMAISON_SECTIONS: {
       genres: ["Animation", "Family", "Familial", "Kids", "Enfants"],
     },
     rows: [
-      { title: "Dessins animés", type: 14, data: TMDB.animation },
-      { title: "Films en famille", type: 14, data: TMDB.family },
-      { title: "Séries pour enfants", type: 16, data: TMDB.kids },
+      { title: "Dessins animés", type: 14, data: MOVIE.animation },
+      { title: "Films en famille", type: 14, data: MOVIE.family },
+      { title: "Séries pour enfants", type: 16, data: TV.kids },
     ],
   },
 ];

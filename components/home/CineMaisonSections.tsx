@@ -256,7 +256,7 @@ export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
           // Un slider « maison » au format de ceux que Seerr renvoie, pour réutiliser ses rangées
           const slide = {
             // id unique par section et par rangée : MovieTvSlide en fait sa clé de cache
-            id: 9000 + index * 10 + i,
+            id: 9000 + index * 100 + i,
             type: row.type,
             title: row.title,
             data: row.data,

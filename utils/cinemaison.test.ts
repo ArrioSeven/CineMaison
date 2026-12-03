@@ -1,6 +1,7 @@
 import {
   isKidAccount,
   isNewerRelease,
+  keywordParams,
   releaseBuildNumber,
   topGenres,
 } from "./cinemaison";
@@ -53,5 +54,15 @@ describe("topGenres", () => {
     ];
     expect(topGenres(items, 10, 2)).toEqual(["Action", "Comédie", "Drame"]);
     expect(topGenres(items, 1, 2)).toEqual(["Action"]);
+  });
+});
+
+describe("keywordParams", () => {
+  it("lit un mot-clé seul ou restreint à un genre", () => {
+    expect(keywordParams("210024")).toEqual({ keywords: "210024" });
+    expect(keywordParams("210024|35")).toEqual({
+      keywords: "210024",
+      genre: "35",
+    });
   });
 });

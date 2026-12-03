@@ -6,6 +6,7 @@ import type { ViewProps } from "react-native";
 import SeerrPoster from "@/components/posters/SeerrPoster";
 import Slide, { type SlideProps } from "@/components/seerr/discover/Slide";
 import { type DiscoverEndpoint, Endpoints, useSeerr } from "@/hooks/useSeerr";
+import { keywordParams } from "@/utils/cinemaison";
 import { DiscoverSliderType } from "@/utils/seerr/types";
 
 const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
@@ -55,7 +56,11 @@ const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
             slide.type === DiscoverSliderType.TMDB_MOVIE_GENRE ||
             slide.type === DiscoverSliderType.TMDB_TV_GENRE;
           endpoint = movie ? Endpoints.DISCOVER_MOVIES : Endpoints.DISCOVER_TV;
-          params = { ...params, [genre ? "genre" : "keywords"]: slide.data };
+          if (genre) {
+            params = { ...params, genre: slide.data };
+          } else {
+            params = { ...params, ...keywordParams(slide.data) };
+          }
           break;
         }
       }
