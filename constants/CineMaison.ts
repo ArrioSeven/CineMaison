@@ -24,7 +24,8 @@ export type CineMaisonSectionId =
   | "films"
   | "series"
   | "animes"
-  | "enfant";
+  | "enfant"
+  | "demandes";
 
 /** Ligne « Déjà disponible » : requête Jellyfin de chaque section. */
 export interface CineMaisonAvailable {
@@ -53,6 +54,7 @@ export const CINEMAISON_SECTIONS: {
   rows: CineMaisonRow[];
 }[] = [
   { id: "accueil", label: "Nouveautés", rows: [] },
+  { id: "demandes", label: "Mes demandes", rows: [] },
   {
     id: "films",
     label: "Films",
@@ -103,3 +105,7 @@ export const CINEMAISON_AVAILABLE_PAGE_SIZE = 20;
 /** Dernière version publiée par la CI (une release GitHub par compilation). */
 export const CINEMAISON_LATEST_RELEASE_URL =
   "https://api.github.com/repos/ArrioSeven/CineMaison/releases/latest";
+
+/** Mes demandes : rafraîchies tant que l'écran est ouvert (Seerr suit Radarr/Sonarr chaque minute). */
+export const CINEMAISON_REQUESTS_REFRESH_MS = 30_000;
+export const CINEMAISON_REQUESTS_PAGE_SIZE = 20;

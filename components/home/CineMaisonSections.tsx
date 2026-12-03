@@ -1,12 +1,17 @@
 import { getLibraryApi, getUserViewApi } from "@jellyfin/sdk/lib/utils/api";
+import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import type React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/common/Text";
 import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList";
 import MovieTvSlide from "@/components/seerr/discover/MovieTvSlide";
+import { RequestCard } from "@/components/seerr/discover/RequestCard";
+import Slide from "@/components/seerr/discover/Slide";
 import {
   CINEMAISON_AVAILABLE_PAGE_SIZE,
+  CINEMAISON_REQUESTS_PAGE_SIZE,
+  CINEMAISON_REQUESTS_REFRESH_MS,
   CINEMAISON_SECTIONS,
   type CineMaisonAvailable,
   type CineMaisonSectionId,
@@ -15,7 +20,7 @@ import { SEERR_DISCOVER_ROW_GAP } from "@/constants/Seerr";
 import { useSeerr } from "@/hooks/useSeerr";
 import { apiAtom, userAtom } from "@/utils/atoms/api";
 import { isKidAccount } from "@/utils/cinemaison";
-import type { DiscoverSlider } from "@/utils/seerr/types";
+import type { DiscoverSlider, MediaRequest } from "@/utils/seerr/types";
 
 /** Compte enfant : ne voit que la section Enfant et ne peut rien demander. */
 export const useIsKidAccount = (): boolean => {
@@ -95,6 +100,75 @@ const AvailableRow: React.FC<{
   );
 };
 
+const REQUEST_ROWS = [
+  { filter: "processing", title: "Validées : recherche ou téléchargement" },
+  { filter: "pending", title: "En attente de validation" },
+] as const;
+
+/** Une rangée de mes demandes ; chaque carte montre la progression du téléchargement. */
+const RequestsRow: React.FC<{
+  filter: (typeof REQUEST_ROWS)[number]["filter"];
+  title: string;
+  index: number;
+}> = ({ filter, title, index }) => {
+  const { seerrApi } = useSeerr();
+  const { data, isSuccess } = useQuery({
+    queryKey: ["seerr", "requests", "cinemaison", filter],
+    queryFn: async () =>
+      (
+        await seerrApi?.requests({
+          filter,
+          take: CINEMAISON_REQUESTS_PAGE_SIZE,
+          sort: "added",
+          skip: 0,
+        })
+      )?.results ?? [],
+    enabled: !!seerrApi,
+    refetchInterval: CINEMAISON_REQUESTS_REFRESH_MS,
+    // Pas de place dans le cache persisté pour une requête qui se rafraîchit
+    gcTime: 0,
+  });
+  if (!isSuccess || data.length === 0) return null;
+  return (
+    <Slide
+      slide={
+        {
+          id: 9900 + index,
+          type: 0,
+          title,
+          isBuiltIn: false,
+          enabled: true,
+        } as DiscoverSlider
+      }
+      data={data}
+      keyExtractor={(item: MediaRequest) => item.id.toString()}
+      renderItem={(item: MediaRequest) => <RequestCard request={item} />}
+    />
+  );
+};
+
+const MyRequests: React.FC = () => {
+  const { seerrApi } = useSeerr();
+  if (!seerrApi)
+    return (
+      <Text className='px-4 opacity-70'>
+        Connexion à Seerr en cours… Si rien n'apparaît, reconnecte-toi à l'appli
+        avec ton compte Jellyfin.
+      </Text>
+    );
+  return (
+    <View style={{ gap: SEERR_DISCOVER_ROW_GAP, marginBottom: 32 }}>
+      {REQUEST_ROWS.map((r, i) => (
+        <RequestsRow key={r.filter} index={i} {...r} />
+      ))}
+      <Text className='px-4 opacity-60 text-xs'>
+        Une demande disponible quitte cette page et arrive dans Nouveautés.
+        Touche une carte pour l'ouvrir ou l'annuler.
+      </Text>
+    </View>
+  );
+};
+
 export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
   id,
 }) => {
@@ -102,6 +176,7 @@ export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
   const section = CINEMAISON_SECTIONS[index];
   const { seerrApi } = useSeerr();
   if (!section) return null;
+  if (id === "demandes") return <MyRequests />;
   return (
     <View style={{ gap: SEERR_DISCOVER_ROW_GAP, marginBottom: 32 }}>
       {section.available && (
