@@ -1,13 +1,19 @@
+import { getLibraryApi, getUserViewApi } from "@jellyfin/sdk/lib/utils/api";
+import { useAtomValue } from "jotai";
 import type React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Text } from "@/components/common/Text";
+import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList";
 import MovieTvSlide from "@/components/seerr/discover/MovieTvSlide";
 import {
+  CINEMAISON_AVAILABLE_PAGE_SIZE,
   CINEMAISON_SECTIONS,
+  type CineMaisonAvailable,
   type CineMaisonSectionId,
 } from "@/constants/CineMaison";
 import { SEERR_DISCOVER_ROW_GAP } from "@/constants/Seerr";
 import { useSeerr } from "@/hooks/useSeerr";
+import { apiAtom, userAtom } from "@/utils/atoms/api";
 import { hasPermission, Permission } from "@/utils/seerr/permissions";
 import type { DiscoverSlider } from "@/utils/seerr/types";
 
@@ -52,6 +58,50 @@ export const CineMaisonSectionPicker: React.FC<{
   </ScrollView>
 );
 
+/** Ce qui est déjà sur le NAS, du plus récent au plus ancien, jouable tout de suite. */
+const AvailableRow: React.FC<{
+  id: CineMaisonSectionId;
+  available: CineMaisonAvailable;
+}> = ({ id, available }) => {
+  const api = useAtomValue(apiAtom);
+  const user = useAtomValue(userAtom);
+  if (!api || !user?.Id) return null;
+  return (
+    <InfiniteScrollingCollectionList
+      title='Déjà disponible'
+      hideIfEmpty
+      queryKey={["cinemaison", "available", id, user.Id]}
+      pageSize={CINEMAISON_AVAILABLE_PAGE_SIZE}
+      queryFn={async ({ pageParam = 0 }) => {
+        let parentId: string | undefined;
+        if (available.libraryName) {
+          const views = await getUserViewApi(api).getUserViews({
+            userId: user.Id,
+          });
+          parentId = views.data.Items?.find(
+            (v) => v.Name === available.libraryName,
+          )?.Id;
+          // Pas de bibliothèque de ce nom : rien plutôt que tout le serveur
+          if (!parentId) return [];
+        }
+        const res = await getLibraryApi(api).getItems({
+          userId: user.Id,
+          parentId,
+          includeItemTypes: available.includeItemTypes,
+          genres: available.genres,
+          recursive: true,
+          sortBy: ["DateCreated"],
+          sortOrder: ["Descending"],
+          fields: ["PrimaryImageAspectRatio"],
+          startIndex: pageParam,
+          limit: CINEMAISON_AVAILABLE_PAGE_SIZE,
+        });
+        return res.data.Items ?? [];
+      }}
+    />
+  );
+};
+
 export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
   id,
 }) => {
@@ -59,16 +109,19 @@ export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
   const section = CINEMAISON_SECTIONS[index];
   const { seerrApi } = useSeerr();
   if (!section) return null;
-  if (!seerrApi)
-    return (
-      <Text className='px-4 opacity-70'>
-        Connecte-toi à Seerr (Plus → Réglages → Plugins → Seerr) pour voir
-        cette section.
-      </Text>
-    );
   return (
     <View style={{ gap: SEERR_DISCOVER_ROW_GAP, marginBottom: 32 }}>
-      {section.rows.map((row, i) => {
+      {section.available && (
+        <AvailableRow id={id} available={section.available} />
+      )}
+      {/* L'enfant ne demande rien : sa section se limite à ce qui est sur le NAS */}
+      {id !== "enfant" && !seerrApi && (
+        <Text className='px-4 opacity-70'>
+          Connexion à Seerr en cours… Si rien n'apparaît, reconnecte-toi à
+          l'appli avec ton compte Jellyfin.
+        </Text>
+      )}
+      {id !== "enfant" && seerrApi && section.rows.map((row, i) => {
         // Un slider « maison » au format de ceux que Seerr renvoie, pour réutiliser ses rangées
         const slide = {
           // id unique par section et par rangée : MovieTvSlide en fait sa clé de cache

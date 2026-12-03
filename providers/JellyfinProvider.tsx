@@ -1,4 +1,5 @@
 import "@/augmentations";
+import { DEFAULT_SEERR_URL } from "@/constants/CineMaison";
 import { type Api, Jellyfin } from "@jellyfin/sdk";
 import type { UserDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getAuthenticationApi, getUserApi } from "@jellyfin/sdk/lib/utils/api";
@@ -562,12 +563,12 @@ export const JellyfinProvider: React.FC<{ children: ReactNode }> = ({
             // With a plugin-provided API key the auto-connect effect signs in
             // without a password — don't start a password session here, and
             // don't store the password either.
-            if (
-              recentPluginSettings?.seerrServerUrl?.value &&
-              !recentPluginSettings?.seerrApiKey?.value
-            ) {
+            // CinéMaison : sans plugin, le Seerr de la maison tient lieu d'adresse fournie
+            const seerrUrl =
+              recentPluginSettings?.seerrServerUrl?.value ?? DEFAULT_SEERR_URL;
+            if (seerrUrl && !recentPluginSettings?.seerrApiKey?.value) {
               const seerrApi = new SeerrApi(
-                recentPluginSettings.seerrServerUrl.value,
+                seerrUrl,
                 getIntegrationHeaders("seerr"),
               );
               const jellyfinServerUrl = api.basePath;

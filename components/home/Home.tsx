@@ -29,7 +29,6 @@ import {
   CineMaisonSectionPicker,
   useIsKidAccount,
 } from "@/components/home/CineMaisonSections";
-import { HomeHeroCarousel } from "@/components/home/HomeHeroCarousel";
 import type { CineMaisonSectionId } from "@/constants/CineMaison";
 import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList";
 import { StreamystatsPromotedWatchlists } from "@/components/home/StreamystatsPromotedWatchlists";
@@ -473,7 +472,14 @@ const HomeMobile = () => {
     return ss;
   }, [api, user?.Id, settings?.home?.sections, t]);
 
-  const sections = settings?.home?.sections ? customSections : defaultSections;
+  // CinéMaison : l'accueil ne montre que les ajouts récents de chaque bibliothèque
+  const sections = useMemo(
+    () =>
+      settings?.home?.sections
+        ? customSections
+        : defaultSections.filter((s) => s.queryKey[1] === "latestMedia"),
+    [settings?.home?.sections, customSections, defaultSections],
+  );
 
   // Get all high priority section keys and check if all have loaded
   const highPrioritySectionKeys = useMemo(() => {
@@ -602,7 +608,6 @@ const HomeMobile = () => {
           <CineMaisonSection id={isKid ? "enfant" : cmSection} />
         ) : (
           <>
-        <HomeHeroCarousel />
         {sections.map((section, index) => {
           // Render Streamystats sections after Recently Added sections
           // For default sections: place after Recently Added, before Suggested Movies (if present)

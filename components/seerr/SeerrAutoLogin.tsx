@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai";
 import { useEffect, useRef } from "react";
+import { DEFAULT_SEERR_URL } from "@/constants/CineMaison";
 import { SeerrApi, useSeerr } from "@/hooks/useSeerr";
 import { apiAtom, userAtom } from "@/providers/JellyfinProvider";
 import { useSettings } from "@/utils/atoms/settings";
@@ -35,7 +36,7 @@ export const SeerrAutoLogin: React.FC = () => {
   // against the user's server.
   const attempted = useRef(false);
 
-  const pluginUrl = pluginSettings?.seerrServerUrl?.value;
+  const pluginUrl = pluginSettings?.seerrServerUrl?.value ?? DEFAULT_SEERR_URL;
   const serverUrl = settings?.seerrServerUrl;
   const enabled = settings?.autoLoginSeerr !== false;
   // With an API key configured, the passwordless sign-in in JellyfinProvider

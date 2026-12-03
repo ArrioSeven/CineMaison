@@ -21,6 +21,15 @@ const TMDB = {
 
 export type CineMaisonSectionId = "accueil" | "films" | "series" | "animes" | "enfant";
 
+/** Ligne « Déjà disponible » : requête Jellyfin de chaque section. */
+export interface CineMaisonAvailable {
+  includeItemTypes: ("Movie" | "Series")[];
+  /** Genres Jellyfin acceptés (OU). Noms anglais et français : la langue des métadonnées peut varier. */
+  genres?: string[];
+  /** Bibliothèque Jellyfin à lire seule, par son nom. */
+  libraryName?: string;
+}
+
 export interface CineMaisonRow {
   title: string;
   /** DiscoverSliderType : 5 films populaires, 9 séries populaires, 13/15 mot-clé TMDB, 14/16 genre TMDB */
@@ -35,12 +44,14 @@ export interface CineMaisonRow {
 export const CINEMAISON_SECTIONS: {
   id: CineMaisonSectionId;
   label: string;
+  available?: CineMaisonAvailable;
   rows: CineMaisonRow[];
 }[] = [
-  { id: "accueil", label: "Accueil", rows: [] },
+  { id: "accueil", label: "Nouveautés", rows: [] },
   {
     id: "films",
     label: "Films",
+    available: { includeItemTypes: ["Movie"] },
     rows: [
       { title: "Films populaires", type: 5 },
       { title: "Comédies", type: 14, data: TMDB.comedy },
@@ -50,6 +61,7 @@ export const CINEMAISON_SECTIONS: {
   {
     id: "series",
     label: "Séries",
+    available: { includeItemTypes: ["Series"] },
     rows: [
       { title: "Séries populaires", type: 9 },
       { title: "Comédies", type: 16, data: TMDB.comedy },
@@ -59,6 +71,7 @@ export const CINEMAISON_SECTIONS: {
   {
     id: "animes",
     label: "Animés",
+    available: { includeItemTypes: ["Series", "Movie"], libraryName: "Animés" },
     rows: [
       { title: "Séries animés", type: 15, data: TMDB.animeKeyword },
       { title: "Films animés", type: 13, data: TMDB.animeKeyword },
@@ -67,6 +80,10 @@ export const CINEMAISON_SECTIONS: {
   {
     id: "enfant",
     label: "Enfant",
+    available: {
+      includeItemTypes: ["Movie", "Series"],
+      genres: ["Animation", "Family", "Familial", "Kids", "Enfants"],
+    },
     rows: [
       { title: "Dessins animés", type: 14, data: TMDB.animation },
       { title: "Films en famille", type: 14, data: TMDB.family },
@@ -74,3 +91,6 @@ export const CINEMAISON_SECTIONS: {
     ],
   },
 ];
+
+/** Taille d'une page de la ligne « Déjà disponible ». */
+export const CINEMAISON_AVAILABLE_PAGE_SIZE = 20;
