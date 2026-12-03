@@ -109,3 +109,9 @@ export const CINEMAISON_LATEST_RELEASE_URL =
 /** Mes demandes : rafraîchies tant que l'écran est ouvert (Seerr suit Radarr/Sonarr chaque minute). */
 export const CINEMAISON_REQUESTS_REFRESH_MS = 30_000;
 export const CINEMAISON_REQUESTS_PAGE_SIZE = 20;
+
+/** Rangées par genre sous « Déjà disponible » : au plus tant de genres, chacun assez fourni. */
+export const CINEMAISON_GENRE_ROWS_MAX = 8;
+export const CINEMAISON_GENRE_MIN_ITEMS = 3;
+/** Titres lus pour compter les genres d'une section. */
+export const CINEMAISON_GENRE_SCAN_LIMIT = 1000;

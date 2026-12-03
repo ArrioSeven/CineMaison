@@ -41,3 +41,23 @@ export const isNewerRelease = (
     latest > current
   );
 };
+
+/**
+ * Les genres les plus fournis d'une liste, du plus au moins fourni (à égalité, par nom),
+ * en ignorant ceux qui ont moins de `min` titres.
+ */
+export const topGenres = (
+  items: { Genres?: string[] | null }[],
+  max: number,
+  min: number,
+): string[] => {
+  const counts = new Map<string, number>();
+  for (const item of items)
+    for (const g of new Set(item.Genres ?? []))
+      counts.set(g, (counts.get(g) ?? 0) + 1);
+  return [...counts]
+    .filter(([, n]) => n >= min)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .slice(0, max)
+    .map(([g]) => g);
+};

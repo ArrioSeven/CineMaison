@@ -1,3 +1,4 @@
+import type { Api } from "@jellyfin/sdk";
 import { getLibraryApi, getUserViewApi } from "@jellyfin/sdk/lib/utils/api";
 import { useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -10,6 +11,9 @@ import { RequestCard } from "@/components/seerr/discover/RequestCard";
 import Slide from "@/components/seerr/discover/Slide";
 import {
   CINEMAISON_AVAILABLE_PAGE_SIZE,
+  CINEMAISON_GENRE_MIN_ITEMS,
+  CINEMAISON_GENRE_ROWS_MAX,
+  CINEMAISON_GENRE_SCAN_LIMIT,
   CINEMAISON_REQUESTS_PAGE_SIZE,
   CINEMAISON_REQUESTS_REFRESH_MS,
   CINEMAISON_SECTIONS,
@@ -19,7 +23,7 @@ import {
 import { SEERR_DISCOVER_ROW_GAP } from "@/constants/Seerr";
 import { useSeerr } from "@/hooks/useSeerr";
 import { apiAtom, userAtom } from "@/utils/atoms/api";
-import { isKidAccount } from "@/utils/cinemaison";
+import { isKidAccount, topGenres } from "@/utils/cinemaison";
 import type { DiscoverSlider, MediaRequest } from "@/utils/seerr/types";
 
 /** Compte enfant : ne voit que la section Enfant et ne peut rien demander. */
@@ -56,37 +60,45 @@ export const CineMaisonSectionPicker: React.FC<{
   </ScrollView>
 );
 
+/** Bibliothèque de la section, si elle en vise une ; null si elle n'existe pas. */
+const resolveParentId = async (
+  api: Api,
+  userId: string,
+  available: CineMaisonAvailable,
+): Promise<string | undefined | null> => {
+  if (!available.libraryName) return undefined;
+  const views = await getUserViewApi(api).getUserViews({ userId });
+  return (
+    views.data.Items?.find((v) => v.Name === available.libraryName)?.Id ?? null
+  );
+};
+
 /** Ce qui est déjà sur le NAS, du plus récent au plus ancien, jouable tout de suite. */
 const AvailableRow: React.FC<{
   id: CineMaisonSectionId;
   available: CineMaisonAvailable;
-}> = ({ id, available }) => {
+  title?: string;
+  genre?: string;
+}> = ({ id, available, title = "Déjà disponible", genre }) => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
-  if (!api || !user?.Id) return null;
+  const userId = user?.Id;
+  if (!api || !userId) return null;
   return (
     <InfiniteScrollingCollectionList
-      title='Déjà disponible'
+      title={title}
       hideIfEmpty
-      queryKey={["cinemaison", "available", id, user.Id]}
+      queryKey={["cinemaison", "available", id, genre ?? "", userId]}
       pageSize={CINEMAISON_AVAILABLE_PAGE_SIZE}
       queryFn={async ({ pageParam = 0 }) => {
-        let parentId: string | undefined;
-        if (available.libraryName) {
-          const views = await getUserViewApi(api).getUserViews({
-            userId: user.Id,
-          });
-          parentId = views.data.Items?.find(
-            (v) => v.Name === available.libraryName,
-          )?.Id;
-          // Pas de bibliothèque de ce nom : rien plutôt que tout le serveur
-          if (!parentId) return [];
-        }
+        const parentId = await resolveParentId(api, userId, available);
+        // Pas de bibliothèque de ce nom : rien plutôt que tout le serveur
+        if (parentId === null) return [];
         const res = await getLibraryApi(api).getItems({
-          userId: user.Id,
+          userId,
           parentId,
           includeItemTypes: available.includeItemTypes,
-          genres: available.genres,
+          genres: genre ? [genre] : available.genres,
           recursive: true,
           sortBy: ["DateCreated"],
           sortOrder: ["Descending"],
@@ -97,6 +109,51 @@ const AvailableRow: React.FC<{
         return res.data.Items ?? [];
       }}
     />
+  );
+};
+
+/** Une rangée par genre présent sur le NAS, les plus fournis d'abord (noms tels que Jellyfin les a). */
+const GenreRows: React.FC<{
+  id: CineMaisonSectionId;
+  available: CineMaisonAvailable;
+}> = ({ id, available }) => {
+  const api = useAtomValue(apiAtom);
+  const user = useAtomValue(userAtom);
+  const { data: genres } = useQuery({
+    queryKey: ["cinemaison", "genres", id, user?.Id],
+    queryFn: async () => {
+      if (!api || !user?.Id) return [];
+      const parentId = await resolveParentId(api, user.Id, available);
+      if (parentId === null) return [];
+      const res = await getLibraryApi(api).getItems({
+        userId: user.Id,
+        parentId,
+        includeItemTypes: available.includeItemTypes,
+        recursive: true,
+        fields: ["Genres"],
+        enableImages: false,
+        limit: CINEMAISON_GENRE_SCAN_LIMIT,
+      });
+      return topGenres(
+        res.data.Items ?? [],
+        CINEMAISON_GENRE_ROWS_MAX,
+        CINEMAISON_GENRE_MIN_ITEMS,
+      );
+    },
+    enabled: !!api && !!user?.Id,
+  });
+  return (
+    <>
+      {genres?.map((g) => (
+        <AvailableRow
+          key={g}
+          id={id}
+          available={available}
+          title={g}
+          genre={g}
+        />
+      ))}
+    </>
   );
 };
 
@@ -181,6 +238,10 @@ export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
     <View style={{ gap: SEERR_DISCOVER_ROW_GAP, marginBottom: 32 }}>
       {section.available && (
         <AvailableRow id={id} available={section.available} />
+      )}
+      {/* Enfant a déjà son filtre de genres : pas de sous-rangées */}
+      {section.available && !section.available.genres && (
+        <GenreRows id={id} available={section.available} />
       )}
       {/* L'enfant ne demande rien : sa section se limite à ce qui est sur le NAS */}
       {id !== "enfant" && !seerrApi && (

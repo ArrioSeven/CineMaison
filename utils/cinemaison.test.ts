@@ -1,4 +1,9 @@
-import { isKidAccount, isNewerRelease, releaseBuildNumber } from "./cinemaison";
+import {
+  isKidAccount,
+  isNewerRelease,
+  releaseBuildNumber,
+  topGenres,
+} from "./cinemaison";
 import { Permission } from "./seerr/permissions";
 
 describe("isKidAccount", () => {
@@ -33,5 +38,20 @@ describe("mises à jour", () => {
     expect(isNewerRelease("build-12", "11")).toBe(true);
     expect(isNewerRelease("build-12", "12")).toBe(false);
     expect(isNewerRelease("build-12", null)).toBe(false);
+  });
+});
+
+describe("topGenres", () => {
+  it("classe par nombre de titres, garde les genres assez fournis", () => {
+    const items = [
+      { Genres: ["Drame", "Action"] },
+      { Genres: ["Action"] },
+      { Genres: ["Action", "Comédie", "Action"] },
+      { Genres: ["Comédie", "Drame"] },
+      { Genres: null },
+      { Genres: ["Western"] },
+    ];
+    expect(topGenres(items, 10, 2)).toEqual(["Action", "Comédie", "Drame"]);
+    expect(topGenres(items, 1, 2)).toEqual(["Action"]);
   });
 });
