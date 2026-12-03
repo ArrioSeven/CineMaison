@@ -32,10 +32,10 @@ import {
   getItemNavigation,
   TouchableItemRouter,
 } from "@/components/common/TouchableItemRouter";
+import { useIsKidAccount } from "@/components/home/CineMaisonSections";
 import { LoadingSkeleton } from "@/components/search/LoadingSkeleton";
 import { SearchItemWrapper } from "@/components/search/SearchItemWrapper";
 import { SearchSortMenu } from "@/components/search/SearchSortMenu";
-import { SearchTabButtons } from "@/components/search/SearchTabButtons";
 import {
   type SearchType,
   showSearchSort,
@@ -136,6 +136,8 @@ export default function SearchPage() {
 
   const { settings } = useSettings();
   const { seerrApi } = useSeerr();
+  const isKid = useIsKidAccount();
+  const canRequest = !!seerrApi && !isKid;
   const [seerrOrderBy, setSeerrOrderBy] = useState<SeerrSearchSort>(
     SeerrSearchSort[SeerrSearchSort.DEFAULT] as unknown as SeerrSearchSort,
   );
@@ -828,15 +830,8 @@ export default function SearchPage() {
       >
         {/* The tabs come with Seerr; the sort with any search, so the Library
             results sort without Seerr too. */}
-        {(seerrApi || showSearchSort(debouncedSearch)) && (
+        {showSearchSort(debouncedSearch) && (
           <View className='pl-4 pr-4 flex flex-row'>
-            {seerrApi && (
-              <SearchTabButtons
-                searchType={searchType}
-                setSearchType={setSearchType}
-                t={t}
-              />
-            )}
             {/* Covered by components/search/searchFilters.test.ts. */}
             {showSearchSort(debouncedSearch) && (
               <SearchSortMenu
@@ -1073,19 +1068,15 @@ export default function SearchPage() {
               }}
             />
           </View>
-        ) : (
-          <SeerrIndexPage
-            searchQuery={debouncedSearch}
-            sortType={seerrOrderBy}
-            order={seerrSortOrder}
-          />
-        )}
+        ) : null}
 
         {searchType === "Library" &&
           (!loading && noResults && debouncedSearch.length > 0 ? (
             <View>
               <Text className='text-center text-lg font-bold mt-4'>
-                {t("search.no_results_found_for")}
+                {canRequest
+                  ? "Pas encore sur le serveur"
+                  : t("search.no_results_found_for")}
               </Text>
               <Text className='text-xs text-purple-600 text-center'>
                 "{debouncedSearch}"
@@ -1107,6 +1098,18 @@ export default function SearchPage() {
               ))}
             </View>
           ) : null)}
+
+        {/* CinéMaison : ce qu'on peut demander, sous ce qui est déjà là */}
+        {canRequest && debouncedSearch.length > 0 && (
+          <View className='mt-4'>
+            <SeerrIndexPage
+              searchQuery={debouncedSearch}
+              sortType={seerrOrderBy}
+              order={seerrSortOrder}
+              requestableOnly
+            />
+          </View>
+        )}
       </View>
     </ScrollView>
   );

@@ -16,7 +16,7 @@ jobs:
   apk:
     runs-on: ubuntu-26.04
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,3 +67,13 @@ jobs:
           name: cinemaison-apk-${{ github.run_number }}
           path: android/app/build/outputs/apk/release/*.apk
           retention-days: 14
+
+      # Une release par compilation : l'appli la lit pour proposer la mise à jour
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/*.apk CineMaison.apk
+          gh release create "build-${{ github.run_number }}" CineMaison.apk \
+            --title "CinéMaison #${{ github.run_number }}" \
+            --notes "Compilation ${{ github.sha }}" --target "${{ github.sha }}" --latest

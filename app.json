@@ -154,8 +154,8 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#160B10",
-          "image": "./assets/images/icon-ios-plain.png",
-          "imageWidth": 100
+          "image": "./assets/images/cinemaison-splash.png",
+          "imageWidth": 200
         }
       ],
       [

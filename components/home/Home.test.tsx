@@ -17,6 +17,16 @@ jest.mock("@/modules", () => ({
   isHeroCarouselAvailable: () => false,
 }));
 
+// Les sections CinéMaison tirent Seerr et Reanimated : hors sujet ici
+jest.mock("@/components/home/CineMaisonSections", () => ({
+  useIsKidAccount: () => false,
+  CineMaisonSectionPicker: () => null,
+  CineMaisonSection: () => null,
+}));
+jest.mock("@/components/home/CineMaisonUpdate", () => ({
+  CineMaisonUpdate: () => null,
+}));
+
 // Plain child of Home used only in the re-render guard test to count Home commits.
 let mockStreamystatsRenders = 0;
 jest.mock("@/components/home/StreamystatsRecommendations", () => {
@@ -214,9 +224,9 @@ describe("Home (mobile)", () => {
     stubServer();
     await render(<Home />, { wrapper: QueryWrapper });
 
-    await screen.findByText("Resume 0");
-    await screen.findByText("NextUp 0");
+    // CinéMaison : l'accueil par défaut ne garde que les ajouts récents
     await screen.findByText("LatestMovie 0");
+    expect(screen.queryByText("Resume 0")).toBeNull();
 
     await act(async () => {
       setMockSettings({ home: threeCustomSections });

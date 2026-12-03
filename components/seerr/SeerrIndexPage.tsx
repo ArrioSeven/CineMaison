@@ -17,7 +17,7 @@ import { useSeerr } from "@/hooks/useSeerr";
 import { searchSeerr } from "@/utils/seerr/search";
 import { loadDiscoverSliders } from "@/utils/seerr/sliders";
 import type { MovieResult, PersonResult, TvResult } from "@/utils/seerr/types";
-import { MediaType } from "@/utils/seerr/types";
+import { MediaStatus, MediaType } from "@/utils/seerr/types";
 import { useReactNavigationQuery } from "@/utils/useReactNavigationQuery";
 import { Text } from "../common/Text";
 import SeerrPoster from "../posters/SeerrPoster";
@@ -33,12 +33,15 @@ interface Props extends ViewProps {
   searchQuery: string;
   sortType?: SeerrSearchSort;
   order?: SortOrder;
+  /** Sous les résultats du serveur : seulement ce qu'on peut demander, sans message vide. */
+  requestableOnly?: boolean;
 }
 
 export const SeerrIndexPage: React.FC<Props> = ({
   searchQuery,
   sortType,
   order,
+  requestableOnly = false,
 }) => {
   const { seerrApi } = useSeerr();
   const opacity = useSharedValue(1);
@@ -59,9 +62,17 @@ export const SeerrIndexPage: React.FC<Props> = ({
     isFetching: f2,
     isLoading: l2,
   } = useReactNavigationQuery({
-    queryKey: ["search", "seerr", "results", searchQuery],
+    queryKey: ["search", "seerr", "results", searchQuery, requestableOnly],
     queryFn: async () => {
-      return await searchSeerr(seerrApi, searchQuery);
+      const results = await searchSeerr(seerrApi, searchQuery);
+      // Le disponible est déjà listé au-dessus, côté serveur ; les personnes aussi
+      return requestableOnly
+        ? results?.filter(
+            (r) =>
+              r.mediaType !== "person" &&
+              r.mediaInfo?.status !== MediaStatus.AVAILABLE,
+          )
+        : results;
     },
     enabled: !!seerrApi && searchQuery.length > 0,
   });
@@ -126,7 +137,8 @@ export const SeerrIndexPage: React.FC<Props> = ({
     <View>
       <LoadingSkeleton isLoading={f1 || f2 || l1 || l2} />
 
-      {!seerrMovieResults?.length &&
+      {!requestableOnly &&
+        !seerrMovieResults?.length &&
         !seerrTvResults?.length &&
         !seerrPersonResults?.length &&
         !f1 &&

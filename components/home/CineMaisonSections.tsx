@@ -14,21 +14,14 @@ import {
 import { SEERR_DISCOVER_ROW_GAP } from "@/constants/Seerr";
 import { useSeerr } from "@/hooks/useSeerr";
 import { apiAtom, userAtom } from "@/utils/atoms/api";
-import { hasPermission, Permission } from "@/utils/seerr/permissions";
+import { isKidAccount } from "@/utils/cinemaison";
 import type { DiscoverSlider } from "@/utils/seerr/types";
 
-/**
- * Un compte Seerr sans droit de demande (un enfant) ne voit que la section
- * Enfant. Sans compte Seerr connecté, on ne sait pas : on montre tout.
- */
+/** Compte enfant : ne voit que la section Enfant et ne peut rien demander. */
 export const useIsKidAccount = (): boolean => {
   const { seerrUser } = useSeerr();
-  if (!seerrUser) return false;
-  return !hasPermission(
-    [Permission.REQUEST, Permission.REQUEST_MOVIE, Permission.REQUEST_TV],
-    seerrUser.permissions ?? 0,
-    { type: "or" },
-  );
+  const user = useAtomValue(userAtom);
+  return isKidAccount(user, seerrUser?.permissions);
 };
 
 export const CineMaisonSectionPicker: React.FC<{
@@ -121,25 +114,21 @@ export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
           l'appli avec ton compte Jellyfin.
         </Text>
       )}
-      {id !== "enfant" && seerrApi && section.rows.map((row, i) => {
-        // Un slider « maison » au format de ceux que Seerr renvoie, pour réutiliser ses rangées
-        const slide = {
-          // id unique par section et par rangée : MovieTvSlide en fait sa clé de cache
-          id: 9000 + index * 10 + i,
-          type: row.type,
-          title: row.title,
-          data: row.data,
-          isBuiltIn: false,
-          enabled: true,
-        } as DiscoverSlider;
-        return (
-          <MovieTvSlide
-            key={`${id}-${i}`}
-            slide={slide}
-            availableOnly={id === "enfant"}
-          />
-        );
-      })}
+      {id !== "enfant" &&
+        seerrApi &&
+        section.rows.map((row, i) => {
+          // Un slider « maison » au format de ceux que Seerr renvoie, pour réutiliser ses rangées
+          const slide = {
+            // id unique par section et par rangée : MovieTvSlide en fait sa clé de cache
+            id: 9000 + index * 10 + i,
+            type: row.type,
+            title: row.title,
+            data: row.data,
+            isBuiltIn: false,
+            enabled: true,
+          } as DiscoverSlider;
+          return <MovieTvSlide key={`${id}-${i}`} slide={slide} />;
+        })}
     </View>
   );
 };

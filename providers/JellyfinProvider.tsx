@@ -1,5 +1,4 @@
 import "@/augmentations";
-import { DEFAULT_SEERR_URL } from "@/constants/CineMaison";
 import { type Api, Jellyfin } from "@jellyfin/sdk";
 import type { UserDto } from "@jellyfin/sdk/lib/generated-client/models";
 import { getAuthenticationApi, getUserApi } from "@jellyfin/sdk/lib/utils/api";
@@ -22,6 +21,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Platform } from "react-native";
 import { toast } from "sonner-native";
+import { DEFAULT_SEERR_URL } from "@/constants/CineMaison";
 import {
   PUSH_DEVICE_PATH,
   PUSH_REGISTRATION_TIMEOUT_MS,

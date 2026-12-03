@@ -19,7 +19,12 @@ const TMDB = {
   animeKeyword: "210024",
 } as const;
 
-export type CineMaisonSectionId = "accueil" | "films" | "series" | "animes" | "enfant";
+export type CineMaisonSectionId =
+  | "accueil"
+  | "films"
+  | "series"
+  | "animes"
+  | "enfant";
 
 /** Ligne « Déjà disponible » : requête Jellyfin de chaque section. */
 export interface CineMaisonAvailable {
@@ -94,3 +99,7 @@ export const CINEMAISON_SECTIONS: {
 
 /** Taille d'une page de la ligne « Déjà disponible ». */
 export const CINEMAISON_AVAILABLE_PAGE_SIZE = 20;
+
+/** Dernière version publiée par la CI (une release GitHub par compilation). */
+export const CINEMAISON_LATEST_RELEASE_URL =
+  "https://api.github.com/repos/ArrioSeven/CineMaison/releases/latest";

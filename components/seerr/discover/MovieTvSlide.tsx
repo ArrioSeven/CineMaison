@@ -6,11 +6,12 @@ import type { ViewProps } from "react-native";
 import SeerrPoster from "@/components/posters/SeerrPoster";
 import Slide, { type SlideProps } from "@/components/seerr/discover/Slide";
 import { type DiscoverEndpoint, Endpoints, useSeerr } from "@/hooks/useSeerr";
-import { DiscoverSliderType, MediaStatus } from "@/utils/seerr/types";
+import { DiscoverSliderType } from "@/utils/seerr/types";
 
-const MovieTvSlide: React.FC<
-  SlideProps & ViewProps & { availableOnly?: boolean }
-> = ({ slide, availableOnly, ...props }) => {
+const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
+  slide,
+  ...props
+}) => {
   const { seerrApi, isSeerrMovieOrTvResult } = useSeerr();
 
   const { data, fetchNextPage, hasNextPage } = useInfiniteQuery({
@@ -74,18 +75,10 @@ const MovieTvSlide: React.FC<
       uniqBy(
         data?.pages
           ?.filter((p) => p?.results.length)
-          .flatMap((p) =>
-            p?.results.filter(
-              (r) =>
-                isSeerrMovieOrTvResult(r) &&
-                // Section Enfant : seulement ce qui est déjà sur le NAS
-                (!availableOnly ||
-                  r.mediaInfo?.status === MediaStatus.AVAILABLE),
-            ),
-          ),
+          .flatMap((p) => p?.results.filter((r) => isSeerrMovieOrTvResult(r))),
         "id",
       ),
-    [data, availableOnly],
+    [data],
   );
 
   return (
