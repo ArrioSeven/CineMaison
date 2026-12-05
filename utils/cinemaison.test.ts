@@ -66,3 +66,10 @@ describe("keywordParams", () => {
     });
   });
 });
+
+describe("qualité par défaut", () => {
+  it("vise 8 Mb/s sur téléphone, que le NAS convertit au lieu d'un 4K brut", () => {
+    const { defaultValues } = require("@/utils/atoms/settings");
+    expect(defaultValues.defaultBitrate.key).toBe("8 Mb/s");
+  });
+});

@@ -189,3 +189,9 @@ export const CINEMAISON_GENRE_ROWS_MAX = 8;
 export const CINEMAISON_GENRE_MIN_ITEMS = 3;
 /** Titres lus pour compter les genres d'une section. */
 export const CINEMAISON_GENRE_SCAN_LIMIT = 1000;
+
+/**
+ * Qualité par défaut sur téléphone : un 4K HDR lu tel quel fige le téléphone (décodage
+ * + copie de chaque image), le NAS le convertit mieux. La TV garde Auto.
+ */
+export const CINEMAISON_PHONE_BITRATE_KEY = "8 Mb/s";

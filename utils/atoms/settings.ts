@@ -1,7 +1,6 @@
 // pluginSettingsAtom reads the stored plugin settings with storage.get while
 // this module loads, and nothing else this file imports adds that method.
 import "@/augmentations/mmkv";
-import { DEFAULT_SEERR_URL } from "@/constants/CineMaison";
 import {
   type BaseItemKind,
   type CultureDto,
@@ -19,6 +18,10 @@ import {
   DETECTED_BITRATE_RATIO,
   IN_NETWORK_MIN_BITRATE,
 } from "@/constants/Bitrate";
+import {
+  CINEMAISON_PHONE_BITRATE_KEY,
+  DEFAULT_SEERR_URL,
+} from "@/constants/CineMaison";
 import {
   DEFAULT_MUSIC_NORMALIZATION_MODE,
   type MusicNormalizationMode,
@@ -649,7 +652,10 @@ export const defaultValues: Settings = {
   streamyStatsPromotedWatchlists: false,
   downloadQuality: DownloadOptions[0],
   showDownloadLiveActivity: true,
-  defaultBitrate: AUTO_BITRATE,
+  defaultBitrate: Platform.isTV
+    ? AUTO_BITRATE
+    : (PLAYBACK_BITRATES.find((b) => b.key === CINEMAISON_PHONE_BITRATE_KEY) ??
+      AUTO_BITRATE),
   autoBitrateRatio: DETECTED_BITRATE_RATIO,
   autoBitrateTtlMinutes: BITRATE_DETECTION_TTL_MS / 60_000,
   autoBitrateInNetworkMin: IN_NETWORK_MIN_BITRATE,
