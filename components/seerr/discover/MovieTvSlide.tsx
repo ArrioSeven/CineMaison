@@ -6,7 +6,6 @@ import type { ViewProps } from "react-native";
 import SeerrPoster from "@/components/posters/SeerrPoster";
 import Slide, { type SlideProps } from "@/components/seerr/discover/Slide";
 import { type DiscoverEndpoint, Endpoints, useSeerr } from "@/hooks/useSeerr";
-import { keywordParams } from "@/utils/cinemaison";
 import { DiscoverSliderType } from "@/utils/seerr/types";
 
 const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
@@ -45,24 +44,6 @@ const MovieTvSlide: React.FC<SlideProps & ViewProps> = ({
               firstAirDateGte: new Date().toISOString().split("T")[0],
             };
           break;
-        case DiscoverSliderType.TMDB_MOVIE_GENRE:
-        case DiscoverSliderType.TMDB_MOVIE_KEYWORD:
-        case DiscoverSliderType.TMDB_TV_GENRE:
-        case DiscoverSliderType.TMDB_TV_KEYWORD: {
-          const movie =
-            slide.type === DiscoverSliderType.TMDB_MOVIE_GENRE ||
-            slide.type === DiscoverSliderType.TMDB_MOVIE_KEYWORD;
-          const genre =
-            slide.type === DiscoverSliderType.TMDB_MOVIE_GENRE ||
-            slide.type === DiscoverSliderType.TMDB_TV_GENRE;
-          endpoint = movie ? Endpoints.DISCOVER_MOVIES : Endpoints.DISCOVER_TV;
-          if (genre) {
-            params = { ...params, genre: slide.data };
-          } else {
-            params = { ...params, ...keywordParams(slide.data) };
-          }
-          break;
-        }
       }
 
       return endpoint ? seerrApi?.discover(endpoint, params) : null;

@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   RefreshControl,
   ScrollView,
@@ -35,7 +37,10 @@ import { StreamystatsPromotedWatchlists } from "@/components/home/StreamystatsPr
 import { StreamystatsRecommendations } from "@/components/home/StreamystatsRecommendations";
 import { Loader } from "@/components/Loader";
 import { MediaListSection } from "@/components/medialists/MediaListSection";
-import type { CineMaisonSectionId } from "@/constants/CineMaison";
+import {
+  CINEMAISON_BROWSE_END_THRESHOLD,
+  type CineMaisonSectionId,
+} from "@/constants/CineMaison";
 import { Colors } from "@/constants/Colors";
 import { UPCOMING_HOME_PAGE_SIZE } from "@/constants/Upcoming";
 import useRouter from "@/hooks/useAppRouter";
@@ -96,6 +101,23 @@ const HomeMobile = () => {
   const navigation = useNavigation();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [cmSection, setCmSection] = useState<CineMaisonSectionId>("accueil");
+  // Grille « Parcourir » : un tic par arrivée en bas de page, une seule fois par hauteur de contenu
+  const [endTick, setEndTick] = useState(0);
+  const endHeight = useRef(0);
+  const onScrollNearEnd = useCallback(
+    ({ nativeEvent: e }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const left =
+        e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y;
+      if (
+        left < CINEMAISON_BROWSE_END_THRESHOLD &&
+        endHeight.current !== e.contentSize.height
+      ) {
+        endHeight.current = e.contentSize.height;
+        setEndTick((t) => t + 1);
+      }
+    },
+    [],
+  );
   const isKid = useIsKidAccount();
   const { downloadedItems, cleanCacheDirectory } = useDownload();
   const prevIsConnected = useRef<boolean | null>(false);
@@ -579,6 +601,8 @@ const HomeMobile = () => {
   return (
     <ScrollView
       ref={scrollRef}
+      onScroll={onScrollNearEnd}
+      scrollEventThrottle={200}
       nestedScrollEnabled
       contentInsetAdjustmentBehavior='automatic'
       refreshControl={
@@ -604,7 +628,10 @@ const HomeMobile = () => {
           <CineMaisonSectionPicker value={cmSection} onChange={setCmSection} />
         )}
         {cmSection !== "accueil" || isKid ? (
-          <CineMaisonSection id={isKid ? "enfant" : cmSection} />
+          <CineMaisonSection
+            id={isKid ? "enfant" : cmSection}
+            endTick={endTick}
+          />
         ) : (
           <>
             {sections.map((section, index) => {

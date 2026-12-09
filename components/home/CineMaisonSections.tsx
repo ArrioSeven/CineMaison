@@ -1,30 +1,58 @@
+import { Ionicons } from "@expo/vector-icons";
 import type { Api } from "@jellyfin/sdk";
-import { getLibraryApi, getUserViewApi } from "@jellyfin/sdk/lib/utils/api";
-import { useQuery } from "@tanstack/react-query";
+import type {
+  ItemSortBy,
+  SortOrder,
+} from "@jellyfin/sdk/lib/generated-client/models";
+import {
+  getGenreApi,
+  getLibraryApi,
+  getUserViewApi,
+} from "@jellyfin/sdk/lib/utils/api";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
+import uniqBy from "lodash/uniqBy";
 import type React from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import { posterGridColumns } from "@/components/cards/posterGridColumns";
+import { useCardGrid } from "@/components/cards/useCardGrid";
 import { Text } from "@/components/common/Text";
-import { InfiniteScrollingCollectionList } from "@/components/home/InfiniteScrollingCollectionList";
-import MovieTvSlide from "@/components/seerr/discover/MovieTvSlide";
+import { Loader } from "@/components/Loader";
+import {
+  type OptionGroup,
+  PlatformDropdown,
+} from "@/components/PlatformDropdown";
+import SeerrPoster from "@/components/posters/SeerrPoster";
 import { RequestCard } from "@/components/seerr/discover/RequestCard";
 import Slide from "@/components/seerr/discover/Slide";
 import {
-  CINEMAISON_AVAILABLE_PAGE_SIZE,
-  CINEMAISON_GENRE_MIN_ITEMS,
-  CINEMAISON_GENRE_ROWS_MAX,
-  CINEMAISON_GENRE_SCAN_LIMIT,
+  CINEMAISON_ANIME_GENRE,
+  CINEMAISON_ANIME_KEYWORD,
+  CINEMAISON_ANIME_LIBRARY,
+  CINEMAISON_BROWSE_PAGE_SIZE,
   CINEMAISON_REQUESTS_PAGE_SIZE,
   CINEMAISON_REQUESTS_REFRESH_MS,
   CINEMAISON_SECTIONS,
-  type CineMaisonAvailable,
+  CINEMAISON_SORTS,
+  type CineMaisonBrowse,
   type CineMaisonSectionId,
+  type CineMaisonSort,
+  type CineMaisonSource,
 } from "@/constants/CineMaison";
 import { SEERR_DISCOVER_ROW_GAP } from "@/constants/Seerr";
-import { useSeerr } from "@/hooks/useSeerr";
+import { Endpoints, useSeerr } from "@/hooks/useSeerr";
 import { apiAtom, userAtom } from "@/utils/atoms/api";
-import { isKidAccount, topGenres } from "@/utils/cinemaison";
-import type { DiscoverSlider, MediaRequest } from "@/utils/seerr/types";
+import {
+  isKidAccount,
+  nasSortParams,
+  seerrDiscoverParams,
+} from "@/utils/cinemaison";
+import {
+  type DiscoverSlider,
+  type MediaRequest,
+  MediaStatus,
+} from "@/utils/seerr/types";
 
 /** Compte enfant : ne voit que la section Enfant et ne peut rien demander. */
 export const useIsKidAccount = (): boolean => {
@@ -60,100 +88,321 @@ export const CineMaisonSectionPicker: React.FC<{
   </ScrollView>
 );
 
-/** Bibliothèque de la section, si elle en vise une ; null si elle n'existe pas. */
-const resolveParentId = async (
-  api: Api,
-  userId: string,
-  available: CineMaisonAvailable,
-): Promise<string | undefined | null> => {
-  if (!available.libraryName) return undefined;
+/** Bibliothèque Jellyfin par son nom ; null si elle n'existe pas. */
+const libraryIdByName = async (api: Api, userId: string, name: string) => {
   const views = await getUserViewApi(api).getUserViews({ userId });
-  return (
-    views.data.Items?.find((v) => v.Name === available.libraryName)?.Id ?? null
-  );
+  return views.data.Items?.find((v) => v.Name === name)?.Id ?? null;
 };
 
-/** Ce qui est déjà sur le NAS, du plus récent au plus ancien, jouable tout de suite. */
-const AvailableRow: React.FC<{
-  id: CineMaisonSectionId;
-  available: CineMaisonAvailable;
-  title?: string;
-  genre?: string;
-}> = ({ id, available, title = "Déjà disponible", genre }) => {
+interface BrowseFilter {
+  source: CineMaisonSource;
+  sort: CineMaisonSort;
+  /** Nom du genre choisi (Jellyfin ou Seerr selon la source) ; null : tous. */
+  genre: string | null;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Genres proposés par le filtre : ceux du NAS, ou ceux de TMDB via Seerr (avec leur id). */
+const useBrowseGenres = (
+  id: CineMaisonSectionId,
+  browse: CineMaisonBrowse,
+  source: CineMaisonSource,
+) => {
   const api = useAtomValue(apiAtom);
   const user = useAtomValue(userAtom);
-  const userId = user?.Id;
-  if (!api || !userId) return null;
-  return (
-    <InfiniteScrollingCollectionList
-      title={title}
-      hideIfEmpty
-      queryKey={["cinemaison", "available", id, genre ?? "", userId]}
-      pageSize={CINEMAISON_AVAILABLE_PAGE_SIZE}
-      queryFn={async ({ pageParam = 0 }) => {
-        const parentId = await resolveParentId(api, userId, available);
-        // Pas de bibliothèque de ce nom : rien plutôt que tout le serveur
+  const { seerrApi } = useSeerr();
+  return useQuery({
+    queryKey: ["cinemaison", "genres", id, source, user?.Id],
+    queryFn: async (): Promise<{ name: string; id?: number }[]> => {
+      const anime = browse.anime ? [{ name: CINEMAISON_ANIME_GENRE }] : [];
+      if (source === "seerr") {
+        if (!seerrApi || !browse.seerr) return [];
+        const genres = await seerrApi.getGenreSliders(
+          browse.seerr === "movie" ? Endpoints.MOVIE : Endpoints.TV,
+        );
+        return [...anime, ...genres.map((g) => ({ name: g.name, id: g.id }))];
+      }
+      if (!api || !user?.Id) return [];
+      const res = await getGenreApi(api).getGenres({
+        userId: user.Id,
+        includeItemTypes: browse.includeItemTypes,
+        sortBy: ["SortName"],
+      });
+      const names = (res.data.Items ?? []).flatMap((g) =>
+        g.Name ? [g.Name] : [],
+      );
+      // Enfant : seulement ses genres, s'ils existent sur le NAS
+      const kept = browse.genres
+        ? names.filter((n) => browse.genres?.includes(n))
+        : names;
+      return [...anime, ...kept.map((name) => ({ name }))];
+    },
+    enabled: source === "seerr" ? !!seerrApi : !!api && !!user?.Id,
+  });
+};
+
+/** Grille NAS : les cartes de Jellyfin, une page de plus à chaque fin de défilement. */
+const NasGrid: React.FC<{
+  id: CineMaisonSectionId;
+  browse: CineMaisonBrowse;
+  filter: BrowseFilter;
+  endTick: number;
+}> = ({ id, browse, filter, endTick }) => {
+  const api = useAtomValue(apiAtom);
+  const user = useAtomValue(userAtom);
+  const { width } = useWindowDimensions();
+  const columns = posterGridColumns(width);
+  const { data, fetchNextPage, hasNextPage, isFetching, isLoading } =
+    useInfiniteQuery({
+      queryKey: ["cinemaison", "browse", "nas", id, filter, user?.Id],
+      queryFn: async ({ pageParam }) => {
+        if (!api || !user?.Id) return [];
+        const anime = filter.genre === CINEMAISON_ANIME_GENRE && browse.anime;
+        const parentId = anime
+          ? await libraryIdByName(api, user.Id, CINEMAISON_ANIME_LIBRARY)
+          : undefined;
+        // Pas de bibliothèque Animés : rien plutôt que tout le serveur
         if (parentId === null) return [];
         const res = await getLibraryApi(api).getItems({
-          userId,
+          userId: user.Id,
           parentId,
-          includeItemTypes: available.includeItemTypes,
-          genres: genre ? [genre] : available.genres,
+          includeItemTypes: browse.includeItemTypes,
+          genres: anime
+            ? undefined
+            : filter.genre
+              ? [filter.genre]
+              : browse.genres,
           recursive: true,
-          sortBy: ["DateCreated"],
-          sortOrder: ["Descending"],
+          ...(nasSortParams(filter.sort) as {
+            sortBy: ItemSortBy[];
+            sortOrder: SortOrder[];
+          }),
           fields: ["PrimaryImageAspectRatio"],
           startIndex: pageParam,
-          limit: CINEMAISON_AVAILABLE_PAGE_SIZE,
+          limit: CINEMAISON_BROWSE_PAGE_SIZE,
         });
         return res.data.Items ?? [];
-      }}
-    />
+      },
+      initialPageParam: 0,
+      getNextPageParam: (last, all) =>
+        last.length < CINEMAISON_BROWSE_PAGE_SIZE
+          ? undefined
+          : all.length * CINEMAISON_BROWSE_PAGE_SIZE,
+      enabled: !!api && !!user?.Id,
+    });
+  const items = useMemo(() => data?.pages.flat() ?? [], [data]);
+  const grid = useCardGrid({ items, columns });
+
+  useEffect(() => {
+    if (endTick && hasNextPage && !isFetching) fetchNextPage();
+  }, [endTick]);
+
+  if (isLoading) return <Loader />;
+  if (items.length === 0)
+    return (
+      <Text className='px-4 opacity-70'>Rien sur le NAS avec ce filtre.</Text>
+    );
+  return (
+    <View>
+      <View
+        style={{ flexDirection: "row", flexWrap: "wrap", rowGap: grid.rowGap }}
+      >
+        {grid.data.map((card, index) => (
+          <View
+            key={grid.keyExtractor(card)}
+            style={{ width: `${100 / columns}%` }}
+          >
+            {grid.renderItem({ item: card, index })}
+          </View>
+        ))}
+      </View>
+      {isFetching && <Loader />}
+      {grid.actionSheet}
+    </View>
   );
 };
 
-/** Une rangée par genre présent sur le NAS, les plus fournis d'abord (noms tels que Jellyfin les a). */
-const GenreRows: React.FC<{
+/** Grille « à demander » : découverte TMDB via Seerr, sans ce qui est déjà disponible. */
+const SeerrGrid: React.FC<{
   id: CineMaisonSectionId;
-  available: CineMaisonAvailable;
-}> = ({ id, available }) => {
-  const api = useAtomValue(apiAtom);
-  const user = useAtomValue(userAtom);
-  const { data: genres } = useQuery({
-    queryKey: ["cinemaison", "genres", id, user?.Id],
-    queryFn: async () => {
-      if (!api || !user?.Id) return [];
-      const parentId = await resolveParentId(api, user.Id, available);
-      if (parentId === null) return [];
-      const res = await getLibraryApi(api).getItems({
-        userId: user.Id,
-        parentId,
-        includeItemTypes: available.includeItemTypes,
-        recursive: true,
-        fields: ["Genres"],
-        enableImages: false,
-        limit: CINEMAISON_GENRE_SCAN_LIMIT,
-      });
-      return topGenres(
-        res.data.Items ?? [],
-        CINEMAISON_GENRE_ROWS_MAX,
-        CINEMAISON_GENRE_MIN_ITEMS,
-      );
-    },
-    enabled: !!api && !!user?.Id,
-  });
+  browse: CineMaisonBrowse;
+  filter: BrowseFilter;
+  genres: { name: string; id?: number }[];
+  endTick: number;
+}> = ({ id, browse, filter, genres, endTick }) => {
+  const { seerrApi, isSeerrMovieOrTvResult } = useSeerr();
+  const { width } = useWindowDimensions();
+  const columns = posterGridColumns(width);
+  const kind = browse.seerr ?? "movie";
+  const anime = filter.genre === CINEMAISON_ANIME_GENRE && browse.anime;
+  const genreId = genres.find((g) => g.name === filter.genre)?.id;
+  const { data, fetchNextPage, hasNextPage, isFetching, isLoading } =
+    useInfiniteQuery({
+      queryKey: ["cinemaison", "browse", "seerr", id, filter],
+      queryFn: async ({ pageParam }) =>
+        seerrApi?.discover(
+          kind === "movie" ? Endpoints.DISCOVER_MOVIES : Endpoints.DISCOVER_TV,
+          seerrDiscoverParams({
+            kind,
+            sort: filter.sort,
+            page: pageParam,
+            genre: genreId?.toString(),
+            keywords: anime ? CINEMAISON_ANIME_KEYWORD : undefined,
+            today: today(),
+          }),
+        ),
+      initialPageParam: 1,
+      getNextPageParam: (last, all) =>
+        last && all.length < (last.totalPages ?? 0)
+          ? all.length + 1
+          : undefined,
+      enabled: !!seerrApi,
+    });
+  const items = useMemo(
+    () =>
+      uniqBy(
+        data?.pages.flatMap((p) =>
+          (p?.results ?? [])
+            .filter((r) => isSeerrMovieOrTvResult(r))
+            .filter((r) => r.mediaInfo?.status !== MediaStatus.AVAILABLE),
+        ) ?? [],
+        "id",
+      ),
+    [data],
+  );
+
+  useEffect(() => {
+    if (endTick && hasNextPage && !isFetching) fetchNextPage();
+  }, [endTick]);
+
+  if (isLoading) return <Loader />;
+  if (items.length === 0)
+    return (
+      <Text className='px-4 opacity-70'>Rien à demander avec ce filtre.</Text>
+    );
   return (
-    <>
-      {genres?.map((g) => (
-        <AvailableRow
-          key={g}
-          id={id}
-          available={available}
-          title={g}
-          genre={g}
+    <View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 12 }}>
+        {items.map((item) => (
+          <View
+            key={item.id}
+            style={{ width: `${100 / columns}%`, alignItems: "center" }}
+          >
+            <SeerrPoster item={item} />
+          </View>
+        ))}
+      </View>
+      {isFetching && <Loader />}
+    </View>
+  );
+};
+
+/** Page « Parcourir » d'une section : bouton Filtre (source, tri, genre) puis la grille. */
+const BrowseSection: React.FC<{
+  id: CineMaisonSectionId;
+  browse: CineMaisonBrowse;
+  endTick: number;
+}> = ({ id, browse, endTick }) => {
+  const { seerrApi } = useSeerr();
+  const isKid = useIsKidAccount();
+  const canRequest = !!browse.seerr && !!seerrApi && !isKid;
+  const [filter, setFilter] = useState<BrowseFilter>({
+    source: "nas",
+    sort: CINEMAISON_SORTS.nas[0].key,
+    genre: null,
+  });
+  const source = canRequest ? filter.source : "nas";
+  const { data: genres = [] } = useBrowseGenres(id, browse, source);
+  const sorts = CINEMAISON_SORTS[source];
+  const sortLabel = sorts.find((s) => s.key === filter.sort)?.label;
+
+  const groups: OptionGroup[] = [
+    ...(canRequest
+      ? [
+          {
+            title: "Afficher",
+            options: (["nas", "seerr"] as const).map((src) => ({
+              type: "radio" as const,
+              label: src === "nas" ? "Sur le NAS" : "À demander",
+              value: src,
+              selected: source === src,
+              // Les tris et les genres diffèrent d'une source à l'autre
+              onPress: () =>
+                setFilter({
+                  source: src,
+                  sort: CINEMAISON_SORTS[src][0].key,
+                  genre: null,
+                }),
+            })),
+          },
+        ]
+      : []),
+    {
+      title: "Trier par",
+      options: sorts.map((s) => ({
+        type: "radio" as const,
+        label: s.label,
+        value: s.key,
+        selected: filter.sort === s.key,
+        onPress: () => setFilter((f) => ({ ...f, sort: s.key })),
+      })),
+    },
+    {
+      title: "Genre",
+      options: [{ name: null as string | null }, ...genres].map((g) => ({
+        type: "radio" as const,
+        label: g.name ?? "Tous",
+        value: g.name,
+        selected: filter.genre === g.name,
+        onPress: () => setFilter((f) => ({ ...f, genre: g.name })),
+      })),
+    },
+  ];
+
+  return (
+    <View style={{ gap: 12, marginBottom: 32 }}>
+      <View className='px-4 flex-row items-center' style={{ gap: 10 }}>
+        <PlatformDropdown
+          title='Filtre'
+          groups={groups}
+          trigger={
+            <View
+              className='flex-row items-center bg-neutral-800 rounded-full px-4'
+              style={{ minHeight: 44, gap: 6 }}
+            >
+              <Ionicons name='options-outline' size={18} color='white' />
+              <Text className='font-semibold'>Filtre</Text>
+            </View>
+          }
         />
-      ))}
-    </>
+        <Text className='opacity-70 flex-1' numberOfLines={1}>
+          {[
+            source === "nas" ? "Sur le NAS" : "À demander",
+            sortLabel,
+            filter.genre,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </Text>
+      </View>
+      {source === "nas" ? (
+        <NasGrid
+          id={id}
+          browse={browse}
+          filter={{ ...filter, source }}
+          endTick={endTick}
+        />
+      ) : (
+        <SeerrGrid
+          id={id}
+          browse={browse}
+          filter={filter}
+          genres={genres}
+          endTick={endTick}
+        />
+      )}
+    </View>
   );
 };
 
@@ -226,45 +475,16 @@ const MyRequests: React.FC = () => {
   );
 };
 
-export const CineMaisonSection: React.FC<{ id: CineMaisonSectionId }> = ({
-  id,
-}) => {
-  const index = CINEMAISON_SECTIONS.findIndex((s) => s.id === id);
-  const section = CINEMAISON_SECTIONS[index];
-  const { seerrApi } = useSeerr();
-  if (!section) return null;
+export const CineMaisonSection: React.FC<{
+  id: CineMaisonSectionId;
+  /** Incrémenté par l'accueil quand on arrive en bas : la grille charge la suite. */
+  endTick: number;
+}> = ({ id, endTick }) => {
+  const section = CINEMAISON_SECTIONS.find((s) => s.id === id);
   if (id === "demandes") return <MyRequests />;
+  if (!section?.browse) return null;
+  // key : chaque section repart de son filtre par défaut
   return (
-    <View style={{ gap: SEERR_DISCOVER_ROW_GAP, marginBottom: 32 }}>
-      {section.available && (
-        <AvailableRow id={id} available={section.available} />
-      )}
-      {/* Enfant a déjà son filtre de genres : pas de sous-rangées */}
-      {section.available && !section.available.genres && (
-        <GenreRows id={id} available={section.available} />
-      )}
-      {/* L'enfant ne demande rien : sa section se limite à ce qui est sur le NAS */}
-      {id !== "enfant" && !seerrApi && (
-        <Text className='px-4 opacity-70'>
-          Connexion à Seerr en cours… Si rien n'apparaît, reconnecte-toi à
-          l'appli avec ton compte Jellyfin.
-        </Text>
-      )}
-      {id !== "enfant" &&
-        seerrApi &&
-        section.rows.map((row, i) => {
-          // Un slider « maison » au format de ceux que Seerr renvoie, pour réutiliser ses rangées
-          const slide = {
-            // id unique par section et par rangée : MovieTvSlide en fait sa clé de cache
-            id: 9000 + index * 100 + i,
-            type: row.type,
-            title: row.title,
-            data: row.data,
-            isBuiltIn: false,
-            enabled: true,
-          } as DiscoverSlider;
-          return <MovieTvSlide key={`${id}-${i}`} slide={slide} />;
-        })}
-    </View>
+    <BrowseSection key={id} id={id} browse={section.browse} endTick={endTick} />
   );
 };

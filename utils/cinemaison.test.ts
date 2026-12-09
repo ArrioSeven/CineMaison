@@ -1,9 +1,9 @@
 import {
   isKidAccount,
   isNewerRelease,
-  keywordParams,
+  nasSortParams,
   releaseBuildNumber,
-  topGenres,
+  seerrDiscoverParams,
 } from "./cinemaison";
 import { Permission } from "./seerr/permissions";
 
@@ -42,34 +42,56 @@ describe("mises à jour", () => {
   });
 });
 
-describe("topGenres", () => {
-  it("classe par nombre de titres, garde les genres assez fournis", () => {
-    const items = [
-      { Genres: ["Drame", "Action"] },
-      { Genres: ["Action"] },
-      { Genres: ["Action", "Comédie", "Action"] },
-      { Genres: ["Comédie", "Drame"] },
-      { Genres: null },
-      { Genres: ["Western"] },
-    ];
-    expect(topGenres(items, 10, 2)).toEqual(["Action", "Comédie", "Drame"]);
-    expect(topGenres(items, 1, 2)).toEqual(["Action"]);
-  });
-});
-
-describe("keywordParams", () => {
-  it("lit un mot-clé seul ou restreint à un genre", () => {
-    expect(keywordParams("210024")).toEqual({ keywords: "210024" });
-    expect(keywordParams("210024|35")).toEqual({
-      keywords: "210024",
-      genre: "35",
-    });
-  });
-});
-
 describe("qualité par défaut", () => {
   it("vise 8 Mb/s sur téléphone, que le NAS convertit au lieu d'un 4K brut", () => {
     const { defaultValues } = require("@/utils/atoms/settings");
     expect(defaultValues.defaultBitrate.key).toBe("8 Mb/s");
+  });
+});
+
+describe("tris de la grille Parcourir", () => {
+  it("NAS : ajouts récents par défaut, mieux notés départagés par nom", () => {
+    expect(nasSortParams("recent")).toEqual({
+      sortBy: ["DateCreated"],
+      sortOrder: ["Descending"],
+    });
+    expect(nasSortParams("rating").sortBy).toEqual([
+      "CommunityRating",
+      "SortName",
+    ]);
+  });
+  it("Seerr : mieux notés exige assez de votes, sorties récentes s'arrêtent à aujourd'hui", () => {
+    const today = "2026-12-09";
+    expect(
+      seerrDiscoverParams({
+        kind: "movie",
+        sort: "rating",
+        page: 2,
+        genre: "28",
+        today,
+      }),
+    ).toEqual({
+      page: 2,
+      genre: "28",
+      sortBy: "vote_average.desc",
+      voteCountGte: 300,
+    });
+    expect(
+      seerrDiscoverParams({
+        kind: "tv",
+        sort: "release",
+        page: 1,
+        keywords: "210024",
+        today,
+      }),
+    ).toEqual({
+      page: 1,
+      keywords: "210024",
+      sortBy: "first_air_date.desc",
+      firstAirDateLte: today,
+    });
+    expect(
+      seerrDiscoverParams({ kind: "tv", sort: "alpha", page: 1, today }).sortBy,
+    ).toBe("original_name.asc");
   });
 });

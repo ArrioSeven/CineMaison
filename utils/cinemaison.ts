@@ -1,4 +1,9 @@
 import type { UserDto } from "@jellyfin/sdk/lib/generated-client/models";
+import type { CineMaisonSort } from "@/constants/CineMaison";
+import {
+  CINEMAISON_SEERR_ALPHA_MIN_VOTES,
+  CINEMAISON_SEERR_MIN_VOTES,
+} from "@/constants/CineMaison";
 import { hasPermission, Permission } from "@/utils/seerr/permissions";
 
 /**
@@ -42,28 +47,66 @@ export const isNewerRelease = (
   );
 };
 
-/**
- * Les genres les plus fournis d'une liste, du plus au moins fourni (à égalité, par nom),
- * en ignorant ceux qui ont moins de `min` titres.
- */
-export const topGenres = (
-  items: { Genres?: string[] | null }[],
-  max: number,
-  min: number,
-): string[] => {
-  const counts = new Map<string, number>();
-  for (const item of items)
-    for (const g of new Set(item.Genres ?? []))
-      counts.set(g, (counts.get(g) ?? 0) + 1);
-  return [...counts]
-    .filter(([, n]) => n >= min)
-    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-    .slice(0, max)
-    .map(([g]) => g);
+/** Tri Jellyfin d'une grille NAS. */
+export const nasSortParams = (sort: CineMaisonSort) => {
+  switch (sort) {
+    case "alpha":
+      return { sortBy: ["SortName"], sortOrder: ["Ascending"] };
+    case "rating":
+      return {
+        sortBy: ["CommunityRating", "SortName"],
+        sortOrder: ["Descending", "Ascending"],
+      };
+    case "release":
+      return {
+        sortBy: ["PremiereDate", "ProductionYear"],
+        sortOrder: ["Descending", "Descending"],
+      };
+    case "random":
+      return { sortBy: ["Random"], sortOrder: ["Ascending"] };
+    default:
+      return { sortBy: ["DateCreated"], sortOrder: ["Descending"] };
+  }
 };
 
-/** Paramètres Seerr d'une rangée mot-clé : « mot-clé|genre » la restreint à un genre. */
-export const keywordParams = (data: string | null | undefined) => {
-  const [keywords, genre] = (data ?? "").split("|");
-  return genre ? { keywords, genre } : { keywords };
+/** Paramètres de /discover/movies ou /discover/tv de Seerr pour une page de grille. */
+export const seerrDiscoverParams = ({
+  kind,
+  sort,
+  page,
+  genre,
+  keywords,
+  today,
+}: {
+  kind: "movie" | "tv";
+  sort: CineMaisonSort;
+  page: number;
+  genre?: string;
+  keywords?: string;
+  /** AAAA-MM-JJ : « sorties récentes » s'arrête à aujourd'hui, pas aux annonces. */
+  today: string;
+}) => {
+  const movie = kind === "movie";
+  const params: Record<string, string | number> = { page };
+  if (genre) params.genre = genre;
+  if (keywords) params.keywords = keywords;
+  switch (sort) {
+    case "rating":
+      params.sortBy = "vote_average.desc";
+      params.voteCountGte = CINEMAISON_SEERR_MIN_VOTES;
+      break;
+    case "release":
+      params.sortBy = movie
+        ? "primary_release_date.desc"
+        : "first_air_date.desc";
+      params[movie ? "primaryReleaseDateLte" : "firstAirDateLte"] = today;
+      break;
+    case "alpha":
+      params.sortBy = movie ? "original_title.asc" : "original_name.asc";
+      params.voteCountGte = CINEMAISON_SEERR_ALPHA_MIN_VOTES;
+      break;
+    default:
+      params.sortBy = "popularity.desc";
+  }
+  return params;
 };

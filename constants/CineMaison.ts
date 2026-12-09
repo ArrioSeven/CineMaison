@@ -8,173 +8,98 @@ export const DEFAULT_SERVER_URL = "http://nas-clem-et-lau:8096";
 /** Seerr de la maison, prérempli pour que les demandes marchent sans réglage. */
 export const DEFAULT_SEERR_URL = "http://nas-clem-et-lau:5055";
 
-/** Ids TMDB des genres (films et séries n'ont pas la même liste) et du mot-clé « anime ». */
-const MOVIE = {
-  action: "28",
-  adventure: "12",
-  animation: "16",
-  comedy: "35",
-  crime: "80",
-  documentary: "99",
-  drama: "18",
-  family: "10751",
-  fantasy: "14",
-  history: "36",
-  horror: "27",
-  mystery: "9648",
-  romance: "10749",
-  scifi: "878",
-  thriller: "53",
-  war: "10752",
-  western: "37",
-} as const;
-const TV = {
-  actionAdventure: "10759",
-  comedy: "35",
-  crime: "80",
-  documentary: "99",
-  drama: "18",
-  kids: "10762",
-  mystery: "9648",
-  reality: "10764",
-  scifiFantasy: "10765",
-  warPolitics: "10768",
-  western: "37",
-} as const;
-const ANIME = "210024";
-/** Mot-clé « anime » restreint à un genre : lu « mot-clé|genre » par MovieTvSlide. */
-const anime = (genre: string) => `${ANIME}|${genre}`;
-
 export type CineMaisonSectionId =
   | "accueil"
   | "films"
   | "series"
-  | "animes"
   | "enfant"
   | "demandes";
 
-/** Ligne « Déjà disponible » : requête Jellyfin de chaque section. */
-export interface CineMaisonAvailable {
+/** Ce qu'une section « Parcourir » liste, côté NAS et côté Seerr. */
+export interface CineMaisonBrowse {
   includeItemTypes: ("Movie" | "Series")[];
-  /** Genres Jellyfin acceptés (OU). Noms anglais et français : la langue des métadonnées peut varier. */
+  /** Découverte Seerr ; absente : section NAS seulement. */
+  seerr?: "movie" | "tv";
+  /** Genres Jellyfin acceptés (OU) quand aucun n'est choisi. Noms anglais et français : la langue des métadonnées peut varier. */
   genres?: string[];
-  /** Bibliothèque Jellyfin à lire seule, par son nom. */
-  libraryName?: string;
+  /** Ajoute le genre « Animés » : la bibliothèque Jellyfin de ce nom, le mot-clé anime côté Seerr. */
+  anime?: boolean;
 }
 
-export interface CineMaisonRow {
-  title: string;
-  /** DiscoverSliderType : 5 films populaires, 9 séries populaires, 13/15 mot-clé TMDB, 14/16 genre TMDB */
-  type: number;
-  data?: string;
-}
+/** Bibliothèque Jellyfin des animés et mot-clé TMDB « anime ». */
+export const CINEMAISON_ANIME_LIBRARY = "Animés";
+export const CINEMAISON_ANIME_KEYWORD = "210024";
+export const CINEMAISON_ANIME_GENRE = "Animés";
 
 /**
- * Les rangées de chaque section. Libellés en français en dur : appli familiale
- * à une seule langue, sans passer par les catalogues Crowdin de Streamyfin.
+ * Les sections. Libellés en français en dur : appli familiale à une seule
+ * langue, sans passer par les catalogues Crowdin de Streamyfin.
  */
 export const CINEMAISON_SECTIONS: {
   id: CineMaisonSectionId;
   label: string;
-  available?: CineMaisonAvailable;
-  rows: CineMaisonRow[];
+  browse?: CineMaisonBrowse;
 }[] = [
-  { id: "accueil", label: "Nouveautés", rows: [] },
-  { id: "demandes", label: "Mes demandes", rows: [] },
+  { id: "accueil", label: "Nouveautés" },
   {
     id: "films",
     label: "Films",
-    available: { includeItemTypes: ["Movie"] },
-    rows: [
-      { title: "Films populaires", type: 5 },
-      { title: "Action", type: 14, data: MOVIE.action },
-      { title: "Aventure", type: 14, data: MOVIE.adventure },
-      { title: "Comédie", type: 14, data: MOVIE.comedy },
-      { title: "Drame", type: 14, data: MOVIE.drama },
-      { title: "Science-fiction", type: 14, data: MOVIE.scifi },
-      { title: "Fantastique", type: 14, data: MOVIE.fantasy },
-      { title: "Horreur", type: 14, data: MOVIE.horror },
-      { title: "Thriller", type: 14, data: MOVIE.thriller },
-      { title: "Policier", type: 14, data: MOVIE.crime },
-      { title: "Mystère", type: 14, data: MOVIE.mystery },
-      { title: "Romance", type: 14, data: MOVIE.romance },
-      { title: "Guerre", type: 14, data: MOVIE.war },
-      { title: "Histoire", type: 14, data: MOVIE.history },
-      { title: "Western", type: 14, data: MOVIE.western },
-      { title: "Documentaire", type: 14, data: MOVIE.documentary },
-    ],
+    browse: { includeItemTypes: ["Movie"], seerr: "movie" },
   },
   {
     id: "series",
-    label: "Séries",
-    available: { includeItemTypes: ["Series"] },
-    rows: [
-      { title: "Séries populaires", type: 9 },
-      { title: "Action et aventure", type: 16, data: TV.actionAdventure },
-      { title: "Comédie", type: 16, data: TV.comedy },
-      { title: "Drame", type: 16, data: TV.drama },
-      { title: "Policier", type: 16, data: TV.crime },
-      {
-        title: "Science-fiction et fantastique",
-        type: 16,
-        data: TV.scifiFantasy,
-      },
-      { title: "Mystère", type: 16, data: TV.mystery },
-      { title: "Guerre et politique", type: 16, data: TV.warPolitics },
-      { title: "Western", type: 16, data: TV.western },
-      { title: "Documentaire", type: 16, data: TV.documentary },
-      { title: "Téléréalité", type: 16, data: TV.reality },
-    ],
-  },
-  {
-    id: "animes",
-    label: "Animés",
-    available: { includeItemTypes: ["Series", "Movie"], libraryName: "Animés" },
-    rows: [
-      { title: "Séries animés", type: 15, data: ANIME },
-      { title: "Films animés", type: 13, data: ANIME },
-      {
-        title: "Action et aventure",
-        type: 15,
-        data: anime(TV.actionAdventure),
-      },
-      { title: "Comédie", type: 15, data: anime(TV.comedy) },
-      { title: "Drame", type: 15, data: anime(TV.drama) },
-      {
-        title: "Science-fiction et fantastique",
-        type: 15,
-        data: anime(TV.scifiFantasy),
-      },
-      { title: "Mystère", type: 15, data: anime(TV.mystery) },
-      {
-        title: "Films animés : aventure",
-        type: 13,
-        data: anime(MOVIE.adventure),
-      },
-      {
-        title: "Films animés : fantastique",
-        type: 13,
-        data: anime(MOVIE.fantasy),
-      },
-    ],
+    label: "Séries/Animés",
+    browse: { includeItemTypes: ["Series"], seerr: "tv", anime: true },
   },
   {
     id: "enfant",
     label: "Enfant",
-    available: {
+    browse: {
       includeItemTypes: ["Movie", "Series"],
       genres: ["Animation", "Family", "Familial", "Kids", "Enfants"],
     },
-    rows: [
-      { title: "Dessins animés", type: 14, data: MOVIE.animation },
-      { title: "Films en famille", type: 14, data: MOVIE.family },
-      { title: "Séries pour enfants", type: 16, data: TV.kids },
-    ],
   },
+  { id: "demandes", label: "Mes demandes" },
 ];
 
-/** Taille d'une page de la ligne « Déjà disponible ». */
-export const CINEMAISON_AVAILABLE_PAGE_SIZE = 20;
+export type CineMaisonSource = "nas" | "seerr";
+export type CineMaisonSort =
+  | "recent"
+  | "alpha"
+  | "rating"
+  | "release"
+  | "random"
+  | "popular";
+
+/** Tris proposés par source, le premier par défaut. */
+export const CINEMAISON_SORTS: Record<
+  CineMaisonSource,
+  { key: CineMaisonSort; label: string }[]
+> = {
+  nas: [
+    { key: "recent", label: "Ajouts récents" },
+    { key: "alpha", label: "A → Z" },
+    { key: "rating", label: "Mieux notés" },
+    { key: "release", label: "Date de sortie" },
+    { key: "random", label: "Au hasard" },
+  ],
+  seerr: [
+    { key: "popular", label: "Populaires" },
+    { key: "rating", label: "Mieux notés" },
+    { key: "release", label: "Sorties récentes" },
+    { key: "alpha", label: "A → Z (titre original)" },
+  ],
+};
+
+/** Un « mieux noté » TMDB sans ce nombre de votes est du bruit (une note de 10 sur 2 votes). */
+export const CINEMAISON_SEERR_MIN_VOTES = 300;
+/** Pareil pour l'ordre alphabétique : sinon des milliers de titres inconnus. */
+export const CINEMAISON_SEERR_ALPHA_MIN_VOTES = 50;
+
+/** Taille d'une page de la grille « Parcourir » côté NAS. */
+export const CINEMAISON_BROWSE_PAGE_SIZE = 30;
+/** Charger la suite quand il reste moins que ça à défiler (px). */
+export const CINEMAISON_BROWSE_END_THRESHOLD = 800;
 
 /** Dernière version publiée par la CI (une release GitHub par compilation). */
 export const CINEMAISON_LATEST_RELEASE_URL =
@@ -183,12 +108,6 @@ export const CINEMAISON_LATEST_RELEASE_URL =
 /** Mes demandes : rafraîchies tant que l'écran est ouvert (Seerr suit Radarr/Sonarr chaque minute). */
 export const CINEMAISON_REQUESTS_REFRESH_MS = 30_000;
 export const CINEMAISON_REQUESTS_PAGE_SIZE = 20;
-
-/** Rangées par genre sous « Déjà disponible » : au plus tant de genres, chacun assez fourni. */
-export const CINEMAISON_GENRE_ROWS_MAX = 8;
-export const CINEMAISON_GENRE_MIN_ITEMS = 3;
-/** Titres lus pour compter les genres d'une section. */
-export const CINEMAISON_GENRE_SCAN_LIMIT = 1000;
 
 /**
  * Qualité par défaut sur téléphone : un 4K HDR lu tel quel fige le téléphone (décodage
