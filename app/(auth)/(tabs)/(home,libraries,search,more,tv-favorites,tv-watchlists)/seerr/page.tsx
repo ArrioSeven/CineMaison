@@ -30,6 +30,7 @@ import { PlatformDropdown } from "@/components/PlatformDropdown";
 import { SeerrRatings } from "@/components/Ratings";
 import { AwaitTitleButton } from "@/components/seerr/AwaitTitleButton";
 import Cast from "@/components/seerr/Cast";
+import { DeleteRequestButton } from "@/components/seerr/DeleteRequestButton";
 import DetailFacts from "@/components/seerr/DetailFacts";
 import RequestModal from "@/components/seerr/RequestModal";
 import { SeerrRequestIcon } from "@/components/seerr/SeerrRequestIcon";
@@ -546,6 +547,14 @@ const MobilePage: React.FC = () => {
                   </View>
                 </View>
               )}
+              <DeleteRequestButton
+                mediaInfo={details?.mediaInfo}
+                title={mediaTitle}
+                // throwOnError : sinon un échec rend l'ancienne réponse du cache
+                refetch={async () =>
+                  (await refetch({ throwOnError: true })).data?.mediaInfo
+                }
+              />
               <OverviewText
                 text={details?.overview || result.overview}
                 className='mt-4'

@@ -5,6 +5,11 @@ import {
   CINEMAISON_SEERR_MIN_VOTES,
 } from "@/constants/CineMaison";
 import { hasPermission, Permission } from "@/utils/seerr/permissions";
+import {
+  type MediaInfo,
+  MediaRequestStatus,
+  MediaStatus,
+} from "@/utils/seerr/types";
 
 /**
  * Enfant : un compte Jellyfin bridé par le contrôle parental (hors admin),
@@ -109,4 +114,38 @@ export const seerrDiscoverParams = ({
       params.sortBy = "popularity.desc";
   }
   return params;
+};
+
+/**
+ * Ce que l'utilisateur peut supprimer sur un titre, selon les règles de Seerr :
+ * toutes les demandes non terminées pour un gestionnaire, sinon les siennes
+ * tant qu'elles sont en attente.
+ */
+export const requestDeletion = (
+  mediaInfo: MediaInfo | null | undefined,
+  user: { id: number; permissions: number } | null | undefined,
+) => {
+  const canManage =
+    !!user && hasPermission(Permission.MANAGE_REQUESTS, user.permissions);
+  const requestIds = (mediaInfo?.requests ?? [])
+    .filter(
+      (r) =>
+        !r.is4k &&
+        (canManage
+          ? r.status !== MediaRequestStatus.COMPLETED
+          : !!user &&
+            r.requestedBy?.id === user.id &&
+            r.status === MediaRequestStatus.PENDING),
+    )
+    .map((r) => r.id);
+  return {
+    requestIds,
+    // Seerr efface le titre entier avec ses fichiers : seulement si rien n'est
+    // encore disponible, sinon les saisons déjà sur le NAS partiraient aussi.
+    removeFromArr:
+      canManage &&
+      requestIds.length > 0 &&
+      mediaInfo?.status === MediaStatus.PROCESSING,
+    partlyOnNas: mediaInfo?.status === MediaStatus.PARTIALLY_AVAILABLE,
+  };
 };

@@ -462,6 +462,19 @@ export class SeerrApi {
       .then(({ data }) => data);
   }
 
+  async deleteRequest(requestId: number): Promise<void> {
+    await this.axios.delete(
+      `${Endpoints.API_V1 + Endpoints.REQUEST}/${requestId}`,
+    );
+  }
+
+  /** Retire le titre de Radarr/Sonarr, fichiers compris. Demande Manage Requests. */
+  async deleteMediaFile(mediaId: number): Promise<void> {
+    await this.axios.delete(
+      `${Endpoints.API_V1 + Endpoints.MEDIA}/${mediaId}/file`,
+    );
+  }
+
   async requests(
     // Seerr's recent requests row: the ones added last.
     params = {

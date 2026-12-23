@@ -469,7 +469,7 @@ const MyRequests: React.FC = () => {
       ))}
       <Text className='px-4 opacity-60 text-xs'>
         Une demande disponible quitte cette page et arrive dans Nouveautés.
-        Touche une carte pour l'ouvrir ou l'annuler.
+        Touche une carte pour l'ouvrir ou supprimer la demande.
       </Text>
     </View>
   );

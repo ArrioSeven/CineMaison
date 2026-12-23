@@ -3,9 +3,11 @@ import {
   isNewerRelease,
   nasSortParams,
   releaseBuildNumber,
+  requestDeletion,
   seerrDiscoverParams,
 } from "./cinemaison";
 import { Permission } from "./seerr/permissions";
+import { type MediaInfo, MediaRequestStatus, MediaStatus } from "./seerr/types";
 
 describe("isKidAccount", () => {
   it("bascule sur un compte Jellyfin avec contrôle parental", () => {
@@ -93,5 +95,56 @@ describe("tris de la grille Parcourir", () => {
     expect(
       seerrDiscoverParams({ kind: "tv", sort: "alpha", page: 1, today }).sortBy,
     ).toBe("original_name.asc");
+  });
+});
+
+describe("requestDeletion", () => {
+  const admin = { id: 1, permissions: Permission.MANAGE_REQUESTS };
+  const member = { id: 2, permissions: Permission.REQUEST };
+  const media = (status: MediaStatus, ...requests: [number, number][]) =>
+    ({
+      id: 9,
+      status,
+      requests: requests.map(([userId, s], i) => ({
+        id: i + 1,
+        is4k: false,
+        status: s,
+        requestedBy: { id: userId },
+      })),
+    }) as unknown as MediaInfo;
+  const { PENDING, APPROVED, COMPLETED } = MediaRequestStatus;
+
+  it("retire aussi de Radarr/Sonarr un titre validé dont rien n'est disponible", () => {
+    expect(
+      requestDeletion(media(MediaStatus.PROCESSING, [2, APPROVED]), admin),
+    ).toMatchObject({ requestIds: [1], removeFromArr: true });
+  });
+  it("garde les fichiers d'une série déjà en partie sur le NAS", () => {
+    expect(
+      requestDeletion(
+        media(MediaStatus.PARTIALLY_AVAILABLE, [1, COMPLETED], [1, APPROVED]),
+        admin,
+      ),
+    ).toEqual({ requestIds: [2], removeFromArr: false, partlyOnNas: true });
+  });
+  it("un membre ne supprime que ses demandes en attente", () => {
+    expect(
+      requestDeletion(
+        media(
+          MediaStatus.PROCESSING,
+          [2, APPROVED],
+          [2, PENDING],
+          [1, PENDING],
+        ),
+        member,
+      ),
+    ).toMatchObject({ requestIds: [2], removeFromArr: false });
+  });
+  it("rien à supprimer sans demande ni compte", () => {
+    expect(requestDeletion(undefined, admin).requestIds).toEqual([]);
+    expect(
+      requestDeletion(media(MediaStatus.PENDING, [2, PENDING]), undefined)
+        .requestIds,
+    ).toEqual([]);
   });
 });
